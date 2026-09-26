@@ -549,7 +549,7 @@ Upload a `.cozyvtt` archive and return its manifest preview without creating any
   "preview": {
     "formatVersion": 1,
     "exportedAt": "2026-04-18T12:00:00.000Z",
-    "exportedFrom": "CozyVTT v1.3.0",
+    "exportedFrom": "CozyVTT v1.4.0",
     "campaignName": "The Lost Mines",
     "gameSystem": "DND_5E",
     "mapCount": 5,
@@ -1279,6 +1279,13 @@ Get system configuration settings.
 ### `PUT /api/admin/settings` *(Admin only)*
 
 Update system configuration settings.
+
+`customLogoUrl`, `customFaviconUrl` and `customMascotUrl` name a path this
+instance serves, such as `/default-logo.png`. An address on another host is
+refused with `400`: the app page allows images from its own origin only, and an
+outside image would have every visitor's browser contact that host before they
+sign in. Branding is changed by replacing the files in `frontend/public/` and
+rebuilding.
 
 ---
 

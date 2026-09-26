@@ -148,11 +148,25 @@
     "uvttImport": {
       "segments": "{{count}} wall segment",
       "segments_other": "{{count}} wall segments",
+      "walls": "{{count}} wall",
+      "walls_other": "{{count}} walls",
       "doors": "{{count}} door",
       "doors_other": "{{count}} doors",
       "lights": "{{count}} light",
       "lights_other": "{{count}} lights",
-      "successMessage": "Imported \"{{name}}\" with {{parts}}"
+      "successMessage": "Imported \"{{name}}\" with {{parts}}",
+      "confirm": {
+        "someWalls": "Some walls",
+        "listJoin": "{{head}} and {{last}}",
+        "titleOutOfBounds": "Some walls sit outside this map's picture",
+        "titleFurniture": "Bring in the furniture too?",
+        "messageFallback": "Some of this file's walls sit outside its map picture. Import it anyway?",
+        "messageOutOfBounds": "{{items}} in this file sit outside its map picture. That usually means the tool that exported it cropped the picture but kept the walls for the whole map, so those walls arrive with nothing underneath them and cannot block sight. Everything inside the picture imports normally.",
+        "messageFurniture": "It also has {{walls}} for its furniture, pillars and crates, kept apart from the room walls. They block sight the same way. Leave them out and only the architecture blocks sight.",
+        "import": "Import",
+        "importAnyway": "Import anyway",
+        "includeObjectWalls": "Let furniture block sight too"
+      }
     },
     "errors": {
       "loadFailed": "Failed to load maps.",

@@ -8,9 +8,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+Changes in this fork on top of upstream 1.4.0: Italian localization, metric
+maps, and a reworked scene lighting and vision system.
+
+### Upgrading from 1.4.0
+
+Nothing to do by hand. **Self-hosters: this adds columns, no tables**, all filled
+in with defaults on the first startup after you pull, so existing maps look and
+measure exactly as before: `distancePerSquare`/`distanceUnit` on maps and
+`distanceUnit` on system settings (metric maps), `environmentType`,
+`ambientLightPreset`, `ambientColor` and `ambientOpacity` on maps (scene
+lighting), and `darkvisionOpacity` on maps (defaults to 0.2).
+
 ### Added
 
 - **Metric maps, for tables that don't measure in feet.** Every map's grid used to mean exactly 5 feet per square, hardcoded — fine if your table plays in feet, awkward if it doesn't, since 5 ft doesn't translate to a clean metric number. The Setup Wizard now asks new instances to pick a default distance unit, feet or meters, and every map can still override it on its own: a metric GM creates a map at 1.5 m per square, an imperial one at 5 ft, and each just shows its own clean number rather than a converted, rounded one. The ruler, area-of-effect templates and grid labels all read in whichever unit that map uses. **Character sheet stats — speed, reach, spell range — are unaffected**: those are game-rule numbers, not map measurements, and stay stored in feet exactly as the rules print them; on a metric map they now also show a "(~9 m)" conversion alongside, for reading only, without touching what's saved. **Existing maps keep working unchanged** — they're marked as feet automatically, with the same numbers they always had. **Campaign export and import carry the unit with them too**, so a metric map re-imported on another instance stays metric; a campaign exported before this feature imports exactly as it always did, defaulting to feet. **Self-hosters: this adds two columns**, one on maps and one on the instance's system settings, filled in automatically on upgrade — nothing existing is altered.
+
+- **CozyVTT speaks Italian.** The whole interface — auth pages, dashboard, campaign session, map tools, character sheets and D&D 5e game terms, admin panel, setup wizard, error and validation messages — is translated, with English kept as a full second language. Pick one from the language selector on the login page, the first step of the Setup Wizard, or the admin panel's own **Language** tab; the choice is remembered per browser and otherwise follows the browser's language, falling back to Italian. Strings added by upstream 1.4.0, such as the Documents section and the UVTT import confirmation, are translated too.
+
+- **Scene lighting: indoor and outdoor maps, and an ambient light level.** Each map now has an environment (indoor or outdoor) and an ambient light preset, from pitch black to daylight, with an optional tint colour and opacity. The DM sets them from a dedicated **Scene Lighting** panel in the session toolbar, kept apart from the cosmetic atmosphere effects because this one changes what players actually see. Outdoors, token sight follows line of sight across the open map rather than stopping at a fixed radius, and the unseen ground is left under a light haze rather than fully cleared. At night, light from indoor sources that spills out through a door or window gap is capped to a short distance instead of lighting up the street.
+
+- **D&D 5e vision and darkvision.** Tokens see a short base distance on their own, and darkvision reveals further in greyscale, as the rules describe. How dark the darkvision-only area looks is a per-map dial (**darkvision opacity**) the DM sets once for every token; tokens standing inside a viewer's darkvision range stay visible. Light sources are now gated by walls alone, not by the viewer's own sight radius, so a lit torch across the room is seen through an open doorway and a token carrying a light reveals creatures it illuminates beyond normal sight. The DM's **preview as players** view uses the player characters' vision only.
+
+- **Players tune their own character's sight and light.** The vision and light editor moved from NPC tokens, which never needed it, to player-character tokens: the player controlling a PC, or the DM, can set its sight radius, darkvision and carried light from the map context menu or the token roster.
+
+- **Secret doors.** Two new wall types, secret door (closed) and secret door (open), which the DM sees marked as secret and players see as ordinary wall until they are opened. This is a display rule only: wall data is still sent to every client unfiltered.
+
+## [1.4.0] — 2026-09-14
+
+### Upgrading from 1.3.0
+
+Nothing to do beyond the usual upgrade, and nothing you have is changed or
+removed. The upgrade adds two new, empty database tables (one for saved dice
+macros, one for documents shared with a campaign); they are created
+automatically on the first startup after you pull, and no existing table is
+touched. Back up first as always — see [Database Backups](docs/DEPLOYMENT.md#database-backups) — then rebuild and restart:
+
+```bash
+git pull origin main
+docker compose up -d --build
+```
+
+**One new optional setting.** `MAX_DOCUMENT_SIZE_MB` sets the largest document a
+DM can upload and defaults to **50 MB** if you do not set it, so you can ignore
+it unless you want a different limit. It lives beside the other size limits
+under **Admin → Settings → Upload Size Limits**. Rulebooks are large, so if you
+raise it, raise `NGINX_MAX_BODY_SIZE` to match, or the bundled proxy will reject
+the upload before it reaches CozyVTT.
+
+There is no manual data migration for this release.
+
+
+### Added
+
+- **Walls can be selected and moved.** The Select tool could only take one wall and drag its endpoints, so there was no way to move a wall, let alone a whole room. Click one, Shift-click to add more, drag a box over an area, or press Ctrl+A for the lot; then drag them or nudge with the arrow keys, a whole grid square at a time with Shift held. Delete removes what is selected, changing the wall type applies to all of it, and Ctrl+Z undoes the move. **This is also the fix if a map's walls do not sit on its artwork**, which happens when the file they came from was cropped: select them all and nudge them into place
 
 - **Rulebooks and handouts, readable inside CozyVTT.** ([#39](https://github.com/CheekyChinchilla/CozyVTT/issues/39)) A group's rulebook used to live on everyone's own device, or on some other website with a link passed round, which meant two places to switch between at the table. There is now a **Documents** section on your dashboard, kept apart from the Asset Library so a rulebook never sits among your map thumbnails. Upload a **PDF, plain text or Markdown** file, or write a text or Markdown document from scratch without uploading anything, and read it in a full-screen reader or open it in a new tab. Text and Markdown documents can be **edited afterwards** by whoever uploaded them, so session notes and house rules can be kept current without re-uploading. **Who can read a document depends on where you put it.** A *Personal* document is yours alone until a DM shares it with a campaign. A *Campaign* document belongs to that table and its members can read it at once. A *Global* one is readable by everyone on the instance, and only an admin or a global asset manager can make one. **Inside a campaign**, a new book icon in the header opens the documents shared with that table, for every member, not just the DM. The DM shares from there, uploads or writes new ones for the campaign directly, and can stop sharing at any time; a player sees only what has been shared and nothing that lets them change it. **Sharing is for your own documents and global ones.** A document someone shared with a table you play at is yours to read there, not to pass on to a campaign you run; that stays the uploader's choice. **Uploads are checked, not trusted.** Every file has to be what it claims: a real PDF is recognised by its contents, and a text or Markdown file has to genuinely be text, so an executable renamed `.md` is refused. Documents are always served as plain text or PDF, never as a web page, so a file containing HTML or a script is displayed as text and cannot run. **Self-hosters: this adds one new database table** for sharing documents with campaigns, created automatically on upgrade with nothing existing altered, a new `documents/` folder under your uploads directory, and a `MAX_DOCUMENT_SIZE_MB` setting defaulting to 50 MB, shown beside the others under **Admin → Settings → Upload Size Limits**. Rulebooks are big, so if you raise it, raise `NGINX_MAX_BODY_SIZE` with it. EPUB and other e-reader formats are not supported yet; see the backlog
 
@@ -23,6 +74,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **A roll of your own, from your own token.** Right-clicking a creature has always offered the DM a **Custom Roll** box for anything its stat block does not cover — a falling rock, an improvised save, a homebrew effect. Right-clicking your *own* character offered only what the sheet could work out, so anything else meant leaving the token, switching to the Dice tab, and typing it there. That box now sits at the foot of your character's roll menu, below the skills and attacks, and it is pinned rather than buried — you do not have to scroll past a long skill list to reach it. Because the roll comes from your character's menu it is **filed under your character**, which the Dice tab cannot do unless you type the name in yourself: "Bramble Nettlefoot — Falling rock" rather than your own name with nothing to say who it was for. Both menus now draw this control from one place, so they cannot drift apart again
 
 ### Fixed
+
+- **Updated the image library that makes map and token previews.** The version CozyVTT used had known flaws in the code that reads GIF images, which anyone able to upload a token could have reached. It is updated to a fixed version. Nothing about your images changes, and GIF tokens work exactly as before.
+
+- **Only the person who controls a token can drag it.** While a token was being dragged, the server passed the moving position along to everyone without checking who was doing the dragging, so any player at the table could take hold of the DM's monster or another player's character and send it skidding across the map on everyone's screen. Spectators could do it too. The position is now checked against who controls the token on every step of the drag, and a spectator who was left holding a token from before can no longer move it at all.
+
+- **Removing someone from a campaign now takes effect straight away.** A player who was removed from a campaign, or whose role was changed, kept playing on the connection they already had: still sending chat and dice, still seeing everything happening at the table, until they happened to close the tab. A DM removing someone disruptive had no way to make it stick. Both now reach open connections at once. Handing over the DM seat already worked this way. If the person is in other campaigns, those are not affected.
+
+- **Changing your password now signs out your other devices.** If you thought someone else had got into your account, changing your password did not actually remove them: any session they already had carried on working. Changing your password, or turning off two-factor authentication, now ends every other session on the account. The device you are using stays signed in, so you are not interrupted.
+
+- **Taking away someone's access now takes effect at once.** An administrator's powers were read from their sign-in and never checked again, so removing someone's admin rights, withdrawing their permission to manage shared assets or templates, or deleting their account entirely changed nothing for them until they happened to sign out. Someone being removed for behaving badly kept every power they had for as long as they left the tab open. Any of those changes now ends the sessions they already have, so they are signed out immediately. Editing your own profile, such as changing your display name, does not sign you out.
+
+- **Homebrew creatures stay in the campaign they were made for.** A creature you build belongs to one campaign, but anyone running a campaign of their own could ask for another table's creature by its id and get the whole stat block back, then keep a copy of it in their own campaign. Those ids are not secret: every monster placed on a map carries one. Creatures from another campaign are now treated as though they do not exist, and a copy someone had already saved to their favourites is no longer shown. The creatures that come with CozyVTT are shared by everyone as before, and nothing changes inside your own campaign.
+
+- **A failed restore no longer empties your database.** Restoring a backup replaces everything you have, so the file it reads from starts by deleting your existing tables. If that file turned out to be incomplete, damaged, or not a CozyVTT backup at all, the deletion still happened, the replacement did not, and the screen said the restore had finished successfully. A restore is now all or nothing: if any part of the backup cannot be applied, nothing at all is changed and you are told plainly that it failed. The command-line restore script also checks the backup file is complete before it touches your database, and stops with your data untouched if it is not.
+
+- **An uploaded map or token image can no longer be served as a web page or a script.** CozyVTT accepts an image by checking its actual contents, but it stored the file under whatever name was sent and served it back with a type taken from that name. A real image uploaded as `page.html` was handed to the browser as a web page from your instance's own address, and one uploaded as `script.js` as a script, which together let a signed-in user plant a page that runs code for anyone they sent it to. Images are now stored under a name that matches what they really are and always served as an image, so opening one only ever shows the picture. Nothing you have uploaded is changed.
+
+- **The map tool panels start out of the way.** Walls, Lights and Fog of War all opened expanded, covering a good part of the map before you had asked for any of them. They now start folded, and open with a click when you want one
+
+- **Folding a tool panel away puts its tool down.** The Walls and Lights panels already did this; Fog of War did not, so you could arm Reveal, fold the panel, and then change what your players could see with a drag on the map and nothing on screen to explain it. All three behave the same way now
+
+- **An imported map is no longer pitch black for your players.** Importing a UVTT switched dynamic lighting on whenever the file brought walls, and most files bring walls without bringing lights. Walls block sight, so with nothing lighting the rooms the players saw a black map with a small circle around their own token, and the only clue was a setting they had no reason to look for. Lighting now comes on only when the file actually has lights in it. You can still turn it on yourself at any time from the Lights panel
+
+- **Maps imported from a UVTT get the same checks, and a preview, as any other upload.** The picture inside a UVTT was written straight to disk without checking it was an image at all, without the map size limit applying, and without the thumbnail every other map gets, which is why imported maps were the only ones showing no preview in the asset library. Only a campaign's DM could ever reach it, so nothing was open to the world; it was simply the one upload with no checks on it. All four now apply
+
+- **Maps exported as part of a bigger map now line up.** Some tools let you export a region of a larger map, and the file records where that region sits. CozyVTT was not reading it, so every wall, door and light landed exactly as far from where it belonged as the region was from the corner of its parent map. Whole-map exports, which is most files, were never affected and are unchanged
+
+- **Furniture can block sight now, if you want it to.** Tools like Dungeondraft keep the walls around furniture, pillars and crates separate from the room walls. CozyVTT ignored them completely, so a pillar in the middle of a hall hid nothing. When a file has them, the import now asks whether to bring them in. Leave the box unticked and only the architecture blocks sight, exactly as before
+
+- **A map too big to edit is now refused when you import it.** A map can hold 5000 wall segments, and every wall edit checks that. Importing did not, so a very large file imported happily and then refused the first change you made to it, with no way to get under the limit except starting again. It now says so at import, where you can still choose to leave the furniture walls out and come in under the line
+
+- **Coloured lights from a UVTT keep their colour.** Files commonly write a light's colour with its transparency in front of it, which CozyVTT did not recognise, so every such light came in the same default orange
+
+- **A Universal VTT whose walls reach outside its own picture now says so before importing.** ([#59](https://github.com/CheekyChinchilla/CozyVTT/issues/59)) A `.uvtt` file holds one map picture and the walls that go with it. Some tools crop the picture to part of the map but still write out the walls for the whole thing, and importing one of those gave a map with bare patches and walls standing in them, with nothing to say why. CozyVTT now counts what falls outside the picture and asks first: *"79 walls and 20 doors in this file sit outside its map picture. … Import anyway?"* Say yes and it imports exactly as before, keeping every wall, because it is the picture that is incomplete and not the walls. Say no and nothing is created. **Nothing changes for a file whose picture covers its map**, which is almost all of them, and a wall sitting on the very edge does not count as outside. If a section of your map comes in with no artwork, the tool that exported the file left it out; export that section on its own, or export the map as an image and add it as an ordinary map
+
+- **Instance branding images must live on your own instance.** The logo, mascot and favicon are changed by replacing the files in `frontend/public/` and rebuilding, which is what the README and the user guide describe. The settings API also accepted a link to an image on someone else's website, which was never a supported way to brand an instance and had a cost nobody asked for: every visitor's browser would contact that site before they had even signed in, handing over their address and the time they visited. A link to another site is now refused with an explanation, and the user guide no longer suggests it. **If you already set one**, replace it with your own file; the picture will not display until you do
+
+- **The app now tells your browser what it is allowed to do.** A web page can carry a set of instructions telling the browser which code it may run and which sites it may talk to, so that if a flaw ever let hostile content onto a page, the browser refuses to act on it. CozyVTT set those instructions on its API responses, where they do nothing, and not on the page itself, where they matter. The page now carries them. In practice: injected script will not run, the app cannot be loaded inside a frame on someone else's site, and the browser will not send data to an address CozyVTT does not use. Nothing about using CozyVTT changes. **If you put your own reverse proxy in front of CozyVTT**, check it passes response headers through rather than replacing them; the deployment guide says how. **If you serve CozyVTT over HTTPS**, there is one more header worth turning on by hand, and `nginx/nginx.conf` now carries it, commented, with instructions
 
 - **An asset's scope is spelled out everywhere it appears.** In the asset library's list view, a campaign or global asset showed the internal code, `CAMPAIGN` or `GLOBAL`, in place of a readable word, while the same asset in grid view read "Campaign" and "Global" as it should. Every list, card, panel and admin table now takes its wording from one place, so they cannot disagree again
 

@@ -67,7 +67,7 @@ info:
     Real-time campaign features (token movement, dice, chat, initiative, etc.) use Socket.io.
     See the WebSocket section at the bottom of this document for the full event reference.
 
-  version: 1.3.0
+  version: 1.4.0
   contact:
     name: CozyVTT
     url: https://cozyvtt.com
@@ -521,7 +521,7 @@ paths:
       tags:
         - Authentication
       summary: Change own password
-      description: Change password for the authenticated user. Requires current password verification. Sets mustChangePassword to false.
+      description: Change password for the authenticated user. Requires current password verification. Sets mustChangePassword to false. Ends the user's other login sessions; the session making the request stays signed in.
       operationId: changePassword
       security:
         - cookieAuth: []
@@ -683,7 +683,7 @@ paths:
       tags:
         - MFA
       summary: Disable MFA
-      description: Disable MFA for the authenticated user. Requires current password and a valid TOTP code. Admin accounts cannot disable MFA.
+      description: Disable MFA for the authenticated user. Requires current password and a valid TOTP code. Admin accounts cannot disable MFA. Ends the user's other login sessions; the session making the request stays signed in.
       operationId: mfaDisable
       security:
         - cookieAuth: []
@@ -953,7 +953,7 @@ paths:
       tags:
         - Users
       summary: Update user
-      description: Update user profile (own profile or admin). Admin can change platformRole.
+      description: Update user profile (own profile or admin). Admin can change platformRole, which ends every login session the target has, because the role is carried in the session. The globalAssetManager and templateEditor flags are read from the database at the point of use, so changing those takes effect on the next request and does not sign anyone out.
       operationId: updateUser
       security:
         - cookieAuth: []
@@ -1005,7 +1005,7 @@ paths:
       tags:
         - Users
       summary: Delete user
-      description: Delete user account (Admin only, cannot delete self)
+      description: Delete user account (Admin only, cannot delete self). Ends every login session the deleted user had.
       operationId: deleteUser
       security:
         - cookieAuth: []
@@ -1504,7 +1504,7 @@ paths:
       tags:
         - Campaigns
       summary: Remove member
-      description: Remove a member from campaign (DM only, cannot remove DM)
+      description: Remove a member from campaign (DM only). The sitting DM and the campaign owner cannot be removed; both return 400.
       operationId: removeMember
       security:
         - cookieAuth: []
@@ -4752,7 +4752,7 @@ paths:
     get:
       tags: [Creatures]
       summary: Get creature template
-      description: Get a single creature template by ID. Any campaign member can view.
+      description: Get a single creature template by ID. Any campaign member can view a creature belonging to this campaign, or a global SRD creature. A creature belonging to another campaign answers 404.
       operationId: getCreature
       security:
         - cookieAuth: []
@@ -4860,7 +4860,7 @@ paths:
     post:
       tags: [Creatures]
       summary: Duplicate creature
-      description: Duplicate any creature (including SRD) as a new custom creature in this campaign (DM only).
+      description: Duplicate a creature of this campaign, or a global SRD creature, as a new custom creature in this campaign (DM only). A creature belonging to another campaign answers 404.
       operationId: duplicateCreature
       security:
         - cookieAuth: []
@@ -4914,7 +4914,7 @@ paths:
     post:
       tags: [Creatures]
       summary: Toggle creature favorite
-      description: Toggle favorite for the current user in this campaign. If already favorited, removes it; otherwise adds it.
+      description: Toggle favorite for the current user in this campaign. If already favorited, removes it; otherwise adds it. Only a creature of this campaign or a global SRD creature can be favorited; another campaign's answers 404.
       operationId: toggleCreatureFavorite
       security:
         - cookieAuth: []
@@ -6491,9 +6491,46 @@ paths:
     post:
       tags: [Maps]
       summary: Create a map from a Universal VTT file
-      description: >
+      description: >-
         DM only. Accepts .uvtt, .dd2vtt and .df2vtt, bringing in the image along
         with its wall segments, doors and lights.
+
+
+        A Universal VTT holds a single image, so one file is one map; a dungeon
+        with several levels arrives as one file per level.
+
+
+        `resolution.map_origin` is honoured: an export of a region of a larger
+        map carries coordinates in that map's space, and the origin is
+        subtracted so the geometry lands on the image.
+
+
+        Walls the file keeps in `objects_line_of_sight` (furniture, pillars,
+        crates) are left out unless `includeObjectWalls=true`. They block sight
+        like any other wall, so whether they should is the DM's call.
+
+
+        When the file needs an answer before it can become a map, the route
+        answers **409** with `code: UVTT_IMPORT_NEEDS_CONFIRMATION` and creates
+        nothing. Two things can prompt it: geometry outside the image, which
+        happens when the exporting tool cropped the picture but wrote out the
+        geometry for the whole map; and object walls it can offer. Send
+        `confirm=true` with the answers to go ahead. Nothing is discarded for
+        being out of bounds, since there it is the image that is incomplete and
+        not the walls, and a wall counts as outside only when both of its ends
+        are, so a wall on the map's edge does not trigger it.
+
+
+        A file with more wall segments or lights than a map can hold is refused
+        with **400**, because import used to write past the limits every later
+        edit enforces, leaving a map that could not be saved.
+
+
+        The embedded picture is checked by its bytes, not by what the file
+        claims: anything that is not a map image is refused, as is one over the
+        `MAX_MAP_SIZE_MB` limit. A thumbnail is generated, and the route counts
+        against the upload rate limit, since it writes a file to disk exactly
+        as an upload does.
       operationId: importUvttMap
       security:
         - cookieAuth: []
@@ -6514,6 +6551,18 @@ paths:
                   type: string
                 gridSize:
                   type: integer
+                confirm:
+                  type: string
+                  enum: ['true']
+                  description: >-
+                    Go ahead with whatever the file raised. Without it such a
+                    file answers 409.
+                includeObjectWalls:
+                  type: string
+                  enum: ['true']
+                  description: >-
+                    Import the walls belonging to objects, from
+                    objects_line_of_sight. Omitted means leave them out.
       responses:
         '201':
           description: Map created, with counts of what was imported
@@ -6523,6 +6572,43 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: >-
+            The file needs the DM's answer first. Nothing was created. Resend
+            with `confirm=true`, plus `includeObjectWalls` if it offered them.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [UVTT_IMPORT_NEEDS_CONFIRMATION]
+                  message:
+                    type: string
+                  outOfBounds:
+                    type: object
+                    description: How much of the geometry the image does not cover.
+                    properties:
+                      walls:
+                        type: integer
+                      doors:
+                        type: integer
+                      lights:
+                        type: integer
+                  objectWalls:
+                    type: integer
+                    description: >-
+                      Wall segments the file keeps for its furniture, offered
+                      but not imported. Zero when it has none.
+              example:
+                error: Confirmation Required
+                code: UVTT_IMPORT_NEEDS_CONFIRMATION
+                message: This file needs a decision before it can be imported.
+                outOfBounds: { walls: 79, doors: 20, lights: 0 }
+                objectWalls: 0
 
   /api/campaigns/{campaignId}/maps/{id}/export-uvtt:
     get:
@@ -6557,6 +6643,9 @@ paths:
       description: >
         Platform ADMIN only. Replaces the database and the uploaded files from
         an archive downloaded earlier. Needs psql present in the backend image.
+        The database load runs as a single transaction and stops at the first
+        failed statement, so an archive that cannot be applied in full leaves
+        the existing database unchanged and answers 500.
       operationId: restoreBackup
       security:
         - cookieAuth: []
@@ -7759,12 +7848,24 @@ components:
         customLogoUrl:
           type: string
           nullable: true
+          description: >-
+            A path this instance serves, such as /default-logo.png. An address
+            on another host is refused with 400: the app page's
+            Content-Security-Policy allows images from its own origin only, and
+            an outside image would have every visitor contact that host before
+            signing in. Branding is changed by replacing the files in
+            frontend/public/ and rebuilding.
+          example: /default-logo.png
         customFaviconUrl:
           type: string
           nullable: true
+          description: A path this instance serves. Same rule as customLogoUrl.
+          example: /favicon-32.png
         customMascotUrl:
           type: string
           nullable: true
+          description: A path this instance serves. Same rule as customLogoUrl.
+          example: /default-mascot.png
 
   responses:
     BadRequest:

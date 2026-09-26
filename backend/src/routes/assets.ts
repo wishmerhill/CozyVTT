@@ -24,7 +24,7 @@ import {
 import { canReadAsset, type AssetAccessFacts, canPlaceAssetAtScope } from '../services/permissions';
 import path from 'path';
 import fs from 'fs';
-import sharp from 'sharp';
+import { generateThumbnail } from '../utils/thumbnails';
 import logger from '../utils/logger';
 
 const router = Router();
@@ -36,7 +36,9 @@ const router = Router();
  * (e.g. a script trying to exhaust storage). Keyed by user id so one user's
  * activity does not penalize others on the same NAT.
  */
-const uploadLimiter = rateLimit({
+// Exported: the UVTT import writes a file to disk the same way, so it shares
+// this ceiling instead of keeping a second one that could drift.
+export const uploadLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: parseInt(process.env.ASSET_UPLOAD_RATE_LIMIT || '30'),
   standardHeaders: true,
@@ -337,10 +339,12 @@ router.post(
         });
       }
 
-      // Set asset metadata on request for file validation
+      // Set asset metadata on request for file validation. The campaign comes
+      // from the decision, not the request: a personal upload naming a campaign
+      // would otherwise be filed in that campaign's library.
       req.assetType = type as AssetType;
       req.assetScope = assetScope;
-      req.campaignId = campaignId;
+      req.campaignId = decision.campaignId ?? undefined;
 
       return next();
     } catch (error) {
@@ -387,25 +391,10 @@ router.post(
         : [];
 
       // Generate thumbnail for images (MAP and TOKEN types)
-      let thumbnailPath: string | null = null;
-      if ((req.assetType === 'MAP' || req.assetType === 'TOKEN') && file.mimetype.startsWith('image/')) {
-        try {
-          const thumbnailFilename = `thumb_${file.filename}`;
-          const thumbnailDir = path.dirname(file.path);
-          thumbnailPath = path.join(thumbnailDir, thumbnailFilename);
-
-          await sharp(file.path)
-            .resize(512, 512, {
-              fit: 'inside', // Maintain aspect ratio
-              withoutEnlargement: true, // Don't upscale small images
-            })
-            .toFile(thumbnailPath);
-        } catch (thumbnailError) {
-          logger.error('Error generating thumbnail', { err: thumbnailError });
-          // Don't fail the upload if thumbnail generation fails
-          thumbnailPath = null;
-        }
-      }
+      const thumbnailPath =
+        (req.assetType === 'MAP' || req.assetType === 'TOKEN') && file.mimetype.startsWith('image/')
+          ? await generateThumbnail(file.path)
+          : null;
 
       // Create asset record in database
       // Normalize paths: convert Windows backslashes to forward slashes so
@@ -421,7 +410,7 @@ router.post(
           mimeType: file.mimetype,
           fileSize: file.size,
           filePath: file.path.replace(/\\/g, '/'),
-          thumbnailPath: thumbnailPath ? thumbnailPath.replace(/\\/g, '/') : null,
+          thumbnailPath,
           name: name || file.originalname,
           description: description || null,
           tags: tagArray,
@@ -740,7 +729,11 @@ router.post('/documents', authenticated, uploadLimiter, async (req: Authenticate
 
     const bytes = Buffer.from(content, 'utf8');
     const filename = generateUniqueFilename(`document.${format}`);
-    const dir = getFilePath('DOCUMENT', scope === 'CAMPAIGN' ? 'CAMPAIGN' : 'GLOBAL', campaignId);
+    const dir = getFilePath(
+      'DOCUMENT',
+      scope === 'CAMPAIGN' ? 'CAMPAIGN' : 'GLOBAL',
+      decision.campaignId ?? undefined
+    );
     await ensureDirectory(dir);
     const filePath = path.join(dir, filename).replace(/\\/g, '/');
     await fs.promises.writeFile(filePath, bytes);
@@ -750,7 +743,7 @@ router.post('/documents', authenticated, uploadLimiter, async (req: Authenticate
         type: 'DOCUMENT',
         scope,
         uploadedById: userId,
-        campaignId: scope === 'CAMPAIGN' ? campaignId ?? null : null,
+        campaignId: decision.campaignId,
         filename,
         originalName: `${name}.${format}`,
         mimeType: TYPED_DOCUMENT_MIME[format],
@@ -851,6 +844,41 @@ const DOCUMENT_CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
 };
+
+/**
+ * The Content-Type a map or token image is served with, keyed on its stored
+ * extension. Maps also allow a PDF, which every image type here does not; both
+ * are safe to send with an explicit type. Anything not in this table is served
+ * as bytes to download, so a file that reached disk under a name it should not
+ * have is never handed to the browser as a page or a script.
+ */
+const IMAGE_CONTENT_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+};
+
+/**
+ * Send an image asset with an explicit, safe Content-Type. Express would
+ * otherwise pick the type from the file extension, and the extension is not
+ * trusted: the upload path stores whatever name the client sent. A known image
+ * extension is served as that image; anything else goes out as
+ * `application/octet-stream`, which the browser downloads rather than renders.
+ * `nosniff` stops the browser second-guessing either way.
+ */
+function sendImageAsset(res: Response, filePath: string): void {
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = IMAGE_CONTENT_TYPES[ext] ?? 'application/octet-stream';
+  res.sendFile(filePath, {
+    headers: {
+      'Content-Type': contentType,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
 
 /**
  * GET /api/assets/documents/:id
@@ -974,7 +1002,7 @@ router.get('/maps/:id', authenticated, async (req: AuthenticatedRequest, res: Re
 
     // Send file with appropriate content type
     if (handleAssetCaching(req, res, asset.id)) return;
-    return res.sendFile(mapPath);
+    return sendImageAsset(res, mapPath);
   } catch (error) {
     logger.error('Error serving map', { err: error });
     return res.status(500).json({
@@ -1020,7 +1048,7 @@ router.get('/tokens/:id', authenticated, async (req: AuthenticatedRequest, res: 
 
     // Send file with appropriate content type
     if (handleAssetCaching(req, res, asset.id)) return;
-    return res.sendFile(tokenPath);
+    return sendImageAsset(res, tokenPath);
   } catch (error) {
     logger.error('Error serving token', { err: error });
     return res.status(500).json({
@@ -1155,7 +1183,7 @@ router.get('/avatars/:userId', authenticated, async (req: AuthenticatedRequest, 
     // resolve to the newest upload, so they are not immutable — short max-age
     // plus ETag revalidation keeps them fresh without a full re-download.
     if (handleAssetCaching(req, res, asset.id, { immutable: false })) return;
-    return res.sendFile(avatarPath);
+    return sendImageAsset(res, avatarPath);
   } catch (error) {
     logger.error('Error serving avatar', { err: error });
     return res.status(500).json({

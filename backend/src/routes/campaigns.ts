@@ -10,9 +10,10 @@ import {
   broadcastToUser,
   broadcastToCampaign,
   applyRoleToLiveSockets,
+  clearCampaignFromLiveSockets,
 } from '../websocket/utils';
 import { isSmtpConfigured, sendCampaignInvitationEmail } from '../services/email';
-import { DEFAULT_VIBE_SETTINGS, validateVibeSettings, findVibePeriod, VibeSettings } from '../utils/vibe-presets';
+import { DEFAULT_VIBE_SETTINGS, validateVibeSettings, findVibePeriod, preserveAtmosphereAudio, VibeSettings } from '../utils/vibe-presets';
 import { GameSystem } from '../game-systems';
 import { exportCampaign } from '../services/campaignExporter';
 import { previewCampaignImport, importCampaign } from '../services/campaignImporter';
@@ -384,7 +385,15 @@ router.put('/:campaignId', campaignDM, async (req: AuthenticatedRequest, res: Re
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description;
     if (status !== undefined) updateData.status = status;
-    if (vibeSettings !== undefined) updateData.vibeSettings = toJson(vibeSettings);
+    if (vibeSettings !== undefined) {
+      const stored = await prisma.campaign.findUnique({
+        where: { id: campaignId },
+        select: { vibeSettings: true },
+      });
+      updateData.vibeSettings = toJson(
+        preserveAtmosphereAudio(vibeSettings, stored?.vibeSettings)
+      );
+    }
     if (spiritLayerEnabled !== undefined) updateData.spiritLayerEnabled = spiritLayerEnabled;
     if (spiritLayerStyle !== undefined) updateData.spiritLayerStyle = spiritLayerStyle;
     if (chatCooldownEnabled !== undefined) updateData.chatCooldownEnabled = chatCooldownEnabled;
@@ -474,10 +483,12 @@ router.put('/:campaignId/vibe', campaignDM, async (req: AuthenticatedRequest, re
     // If campaign has a currentVibe, verify it still exists in the new periods
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
-      select: { currentVibe: true },
+      select: { currentVibe: true, vibeSettings: true },
     });
 
-    const updateData: Prisma.CampaignUpdateInput = { vibeSettings: toJson(vibeSettings) };
+    const updateData: Prisma.CampaignUpdateInput = {
+      vibeSettings: toJson(preserveAtmosphereAudio(vibeSettings, campaign?.vibeSettings)),
+    };
 
     // Reset currentVibe if current period no longer exists in new settings
     if (campaign?.currentVibe) {
@@ -830,6 +841,22 @@ router.delete('/:campaignId/members/:userId', campaignDM, async (req: Authentica
       });
     }
 
+    // Nor the owner, who is often sitting as a player after handing the seat
+    // over. Taking the seat back needs a membership, and only the DM can add
+    // one, so removing the owner would shut them out of their own campaign with
+    // no way in except deleting it.
+    const campaign = await prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { ownerId: true },
+    });
+
+    if (campaign?.ownerId === userId) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Cannot remove the campaign owner from their own campaign',
+      });
+    }
+
     // Delete the membership
     await prisma.campaignMembership.delete({
       where: {
@@ -839,6 +866,16 @@ router.delete('/:campaignId/members/:userId', campaignDM, async (req: Authentica
         },
       },
     });
+
+    // A socket caches the campaign from when it authenticated, so without this
+    // the person carries on playing until they close the tab. Best-effort: the
+    // membership is already gone and a socket layer that is not up must not
+    // fail the request.
+    try {
+      await clearCampaignFromLiveSockets(userId, campaignId);
+    } catch (error) {
+      logger.error('Member removed but live sockets were not updated', { err: error, userId, campaignId });
+    }
 
     return res.status(200).json({
       message: 'Member removed successfully',
@@ -935,6 +972,15 @@ router.put('/:campaignId/members/:userId/role', campaignDM, async (req: Authenti
         },
       },
     });
+
+    // Same reason as the DM transfer below: a socket caches its role from when
+    // it authenticated, so a demotion has to reach any open connection or the
+    // person keeps what they had until they reload.
+    try {
+      await applyRoleToLiveSockets(userId, campaignId, role);
+    } catch (error) {
+      logger.error('Member role updated but live sockets were not', { err: error, userId, campaignId });
+    }
 
     return res.status(200).json({
       message: 'Member role updated successfully',

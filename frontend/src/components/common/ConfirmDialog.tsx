@@ -24,6 +24,11 @@ interface ConfirmDialogProps {
   variant?: ConfirmVariant;
   /** Show spinner and disable buttons while action is in progress */
   isLoading?: boolean;
+  /**
+   * Anything the decision needs beyond the message, such as an option the
+   * confirm should carry. Sits under the message, inside the dialog body.
+   */
+  children?: React.ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -58,6 +63,7 @@ export default function ConfirmDialog({
   cancelLabel,
   variant = 'danger',
   isLoading = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -110,7 +116,10 @@ export default function ConfirmDialog({
         <div className={`p-2.5 rounded-full ${iconBg} flex-shrink-0`} aria-hidden="true">
           {icon}
         </div>
-        <p className="text-sm text-ink-secondary pt-2">{message}</p>
+        <div className="pt-2 space-y-3">
+          <p className="text-sm text-ink-secondary">{message}</p>
+          {children}
+        </div>
       </div>
     </Modal>
   );

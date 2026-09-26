@@ -148,11 +148,25 @@
     "uvttImport": {
       "segments": "{{count}} segmento di muro",
       "segments_other": "{{count}} segmenti di muro",
+      "walls": "{{count}} muro",
+      "walls_other": "{{count}} muri",
       "doors": "{{count}} porta",
       "doors_other": "{{count}} porte",
       "lights": "{{count}} luce",
       "lights_other": "{{count}} luci",
-      "successMessage": "Importata \"{{name}}\" con {{parts}}"
+      "successMessage": "Importata \"{{name}}\" con {{parts}}",
+      "confirm": {
+        "someWalls": "Alcuni muri",
+        "listJoin": "{{head}} e {{last}}",
+        "titleOutOfBounds": "Alcuni muri sono fuori dall'immagine della mappa",
+        "titleFurniture": "Importare anche l'arredamento?",
+        "messageFallback": "Alcuni muri di questo file sono fuori dall'immagine della mappa. Importarlo comunque?",
+        "messageOutOfBounds": "{{items}} di questo file sono fuori dall'immagine della mappa. Di solito significa che lo strumento che l'ha esportato ha ritagliato l'immagine ma ha tenuto i muri dell'intera mappa, quindi quei muri arrivano senza nulla sotto e non possono bloccare la visuale. Tutto ciò che sta dentro l'immagine viene importato normalmente.",
+        "messageFurniture": "Contiene anche {{walls}} per arredi, colonne e casse, separati dai muri delle stanze. Bloccano la visuale allo stesso modo. Se li escludi, solo la struttura bloccherà la visuale.",
+        "import": "Importa",
+        "importAnyway": "Importa comunque",
+        "includeObjectWalls": "Anche l'arredamento blocca la visuale"
+      }
     },
     "errors": {
       "loadFailed": "Caricamento mappe fallito.",
