@@ -40,5 +40,17 @@
   "next": "Successiva",
   "pageOf": "Pagina {{current}} di {{total}}",
   "clearTags": "Cancella filtri",
-  "sortBy": "Ordina per"
+  "sortBy": "Ordina per",
+  "documents": {
+    "deleteFailed": "Impossibile eliminare quel documento.",
+    "deletedAccount": "un account eliminato",
+    "deleteTitle": "Elimina documento",
+    "deleteMessage": "Eliminare \"{{name}}\"? Appartiene a questa campagna, quindi viene eliminato per tutti: esce da questo elenco e dalla libreria risorse, e non può essere recuperato.",
+    "notShowing": "Non si vede?",
+    "openPdfInNewTab": "Apri questo PDF in una nuova scheda",
+    "scopeUserHelp": "Solo tuo finché un DM non lo condivide",
+    "scopeCampaignHelp": "I membri di questa campagna",
+    "scopeGlobalHelp": "Tutti su questa istanza",
+    "deleteAria": "Elimina {{name}}"
+  }
 }

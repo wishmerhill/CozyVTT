@@ -5,6 +5,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { profileService } from '@/services/profile.service';
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { apiErrorMessage } from '@/utils/errors';
+import { isStrongPassword } from '@/utils/validation';
 
 // Legacy localStorage key — superseded by backend-persisted preferences.
 // We delete it on first authenticated load so it doesn't linger on devices.
@@ -284,6 +286,7 @@ function SaveBar({
 // ============================================
 
 export default function ProfilePage() {
+  const { t } = useTranslation(['auth', 'common', 'validation']);
   const { user, logout, refreshUser, changePassword } = useAuth();
   const { data: serverConfig } = useServerConfigQuery();
   const { appearance: systemAppearance, applyUserPreferences } = useTheme();
@@ -461,7 +464,7 @@ export default function ProfilePage() {
     setPwSuccess('');
 
     if (!pwCurrent) { setPwError('Current password is required'); return; }
-    if (pwNew.length < 8) { setPwError('New password must be at least 8 characters'); return; }
+    if (!isStrongPassword(pwNew)) { setPwError('New password must be at least 12 characters with uppercase, lowercase, number, and special character'); return; }
     if (pwNew !== pwConfirm) { setPwError('Passwords do not match'); return; }
     if (pwNew === pwCurrent) { setPwError('New password must differ from current password'); return; }
 
@@ -554,11 +557,11 @@ export default function ProfilePage() {
     e.preventDefault();
     setDeleteError('');
     if (deleteConfirmText !== 'DELETE') {
-      setDeleteError('Type DELETE to confirm');
+      setDeleteError(t('auth:profile.deleteAccount.typeToConfirmError'));
       return;
     }
     if (!deletePassword) {
-      setDeleteError('Password is required');
+      setDeleteError(t('auth:profile.deleteAccount.passwordRequired'));
       return;
     }
     setDeleting(true);
@@ -567,7 +570,7 @@ export default function ProfilePage() {
       await logout();
       navigate('/auth/login');
     } catch (err) {
-      setDeleteError(apiErrorMessage(err) || 'Failed to delete account');
+      setDeleteError(apiErrorMessage(err) || t('auth:profile.deleteAccount.failed'));
     } finally {
       setDeleting(false);
     }
@@ -782,7 +785,7 @@ export default function ProfilePage() {
                     value={pwNew}
                     onChange={(e) => setPwNew(e.target.value)}
                     className="input-cozy w-full pr-10"
-                    placeholder="Min 8 characters"
+                    placeholder={t('validation:passwordRules.minLength')}
                     autoComplete="new-password"
                   />
                   <button
@@ -894,9 +897,9 @@ export default function ProfilePage() {
             {/* Delete account */}
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-sm font-medium text-danger-ink">Delete Account</h3>
+                <h3 className="text-sm font-medium text-danger-ink">{t('auth:profile.deleteAccount.title')}</h3>
                 <p className="text-xs text-warm-gray">
-                  Permanently delete your account and all data. This cannot be undone.
+                  {t('auth:profile.deleteAccount.description')}
                 </p>
               </div>
               {!deleteConfirmOpen && (
@@ -904,7 +907,7 @@ export default function ProfilePage() {
                   onClick={() => setDeleteConfirmOpen(true)}
                   className="ml-4 flex-shrink-0 text-sm py-1.5 px-3 rounded-lg border border-danger/30 text-danger-ink hover:bg-danger/10 transition-colors font-medium"
                 >
-                  Delete Account
+                  {t('auth:profile.deleteAccount.title')}
                 </button>
               )}
             </div>
@@ -914,12 +917,14 @@ export default function ProfilePage() {
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="w-5 h-5 text-danger-ink flex-shrink-0 mt-0.5" />
                   <div className="text-sm text-danger-ink space-y-1">
-                    <p className="font-semibold">This will permanently delete:</p>
+                    <p className="font-semibold">{t('auth:profile.deleteAccount.willDelete')}</p>
                     <ul className="list-disc list-inside text-xs space-y-0.5">
-                      <li>Your account and profile</li>
-                      <li>All campaigns you own</li>
-                      <li>All characters and messages</li>
+                      <li>{t('auth:profile.deleteAccount.itemAccount')}</li>
+                      <li>{t('auth:profile.deleteAccount.itemCharacters')}</li>
                     </ul>
+                    <p className="text-xs">
+                      {t('auth:profile.deleteAccount.whatStays')}
+                    </p>
                   </div>
                 </div>
 
@@ -929,7 +934,7 @@ export default function ProfilePage() {
 
                 <div>
                   <label className="block text-xs font-medium text-danger-ink mb-1">
-                    Type <strong>DELETE</strong> to confirm
+                    <Trans t={t} i18nKey="auth:profile.deleteAccount.typeToConfirm" components={{ strong: <strong /> }} />
                   </label>
                   <input
                     type="text"
@@ -942,13 +947,13 @@ export default function ProfilePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-danger-ink mb-1">Your Password</label>
+                  <label className="block text-xs font-medium text-danger-ink mb-1">{t('auth:profile.deleteAccount.yourPassword')}</label>
                   <input
                     type="password"
                     value={deletePassword}
                     onChange={(e) => setDeletePassword(e.target.value)}
                     className="input-cozy w-full border-danger/30 focus:ring-danger"
-                    placeholder="Enter your password"
+                    placeholder={t('auth:profile.deleteAccount.passwordPlaceholder')}
                     autoComplete="current-password"
                   />
                 </div>
@@ -960,7 +965,7 @@ export default function ProfilePage() {
                     disabled={deleting}
                     variant="secondary" className="flex-1 text-sm"
                   >
-                    Cancel
+                    {t('common:cancel')}
                   </Button>
                   <button
                     type="submit"
@@ -968,7 +973,7 @@ export default function ProfilePage() {
                     className="flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-danger hover:bg-danger text-white text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {deleting ? 'Deleting...' : 'Delete My Account'}
+                    {deleting ? t('auth:profile.deleteAccount.deleting') : t('auth:profile.deleteAccount.confirmButton')}
                   </button>
                 </div>
               </form>

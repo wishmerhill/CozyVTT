@@ -40,5 +40,17 @@
   "next": "Next",
   "pageOf": "Page {{current}} of {{total}}",
   "clearTags": "Clear tags",
-  "sortBy": "Sort by"
+  "sortBy": "Sort by",
+  "documents": {
+    "deleteFailed": "Could not delete that document.",
+    "deletedAccount": "a deleted account",
+    "deleteTitle": "Delete document",
+    "deleteMessage": "Delete \"{{name}}\"? It belongs to this campaign, so it is deleted for everyone: it leaves this list and the asset library, and cannot be brought back.",
+    "notShowing": "Not showing?",
+    "openPdfInNewTab": "Open this PDF in a new tab",
+    "scopeUserHelp": "Yours alone until a DM shares it",
+    "scopeCampaignHelp": "Members of this campaign",
+    "scopeGlobalHelp": "Everyone on this instance",
+    "deleteAria": "Delete {{name}}"
+  }
 }

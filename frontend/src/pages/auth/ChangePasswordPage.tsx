@@ -150,14 +150,14 @@ export default function ChangePasswordPage() {
 
           {/* Requirements checklist */}
           {password.length > 0 && (
-            <ul id="password-requirements" className="space-y-1" aria-label="Password requirements">
+            <ul id="password-requirements" className="space-y-1" aria-label={t('validation:passwordRules.listAria')}>
               {PASSWORD_REQUIREMENTS.map((req, i) => (
                 <li
-                  key={req.label}
+                  key={req.key}
                   className={`flex items-center gap-2 text-xs ${requirementsMet[i] ? 'text-brand-ink' : 'text-warm-gray'}`}
                 >
                   <span aria-hidden="true">{requirementsMet[i] ? '✓' : '○'}</span>
-                  {req.label}
+                  {t(`validation:passwordRules.${req.key}`)}
                 </li>
               ))}
             </ul>

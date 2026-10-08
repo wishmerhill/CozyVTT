@@ -151,11 +151,11 @@
       "assignFailed": "Failed to assign character",
       "characterLabel": "Character",
       "currentlyAssignedTo": "Currently assigned to:",
-      "noCompatibleCampaigns": "No compatible campaigns found. Create a campaign with a matching game system or use a flexible campaign.",
+      "noCompatibleCampaigns": "No compatible campaigns found. Create a campaign with the same game system as this character.",
       "unassignedOption": "Unassigned",
       "unassignedDesc": "Remove character from any campaign",
       "note": "Note:",
-      "compatibilityNote": "Only showing campaigns compatible with {{gameSystem}} or flexible campaigns.",
+      "compatibilityNote": "Only showing campaigns that use {{gameSystem}}.",
       "assigning": "Assigning...",
       "unassign": "Unassign"
     },
@@ -522,7 +522,8 @@
         "gp": "gp",
         "sp": "sp",
         "cp": "cp"
-      }
+      },
+      "addSpell": "Add Spell"
     },
     "coc7e": {
       "sanity": {
@@ -786,17 +787,50 @@
       "textContentPlaceholder": "Enter text content...",
       "charactersCount": "{{count}} characters",
       "templates": {
-        "attributes": { "name": "Attributes", "description": "Standard D&D-style attributes" },
-        "skills": { "name": "Skills", "description": "Custom skills list" },
-        "inventory": { "name": "Inventory", "description": "List of items and equipment" },
-        "spells": { "name": "Spells", "description": "List of spells or abilities" },
-        "equipment": { "name": "Equipment", "description": "Equipment table with stats" },
-        "background": { "name": "Background", "description": "Character backstory and history" },
-        "notes": { "name": "Notes", "description": "General notes and information" },
-        "blankStats": { "name": "Blank Stats", "description": "Empty stats section" },
-        "blankList": { "name": "Blank List", "description": "Empty list section" },
-        "blankText": { "name": "Blank Text", "description": "Empty text section" },
-        "blankTable": { "name": "Blank Table", "description": "Empty table section" }
+        "attributes": {
+          "name": "Attributes",
+          "description": "Standard D&D-style attributes"
+        },
+        "skills": {
+          "name": "Skills",
+          "description": "Custom skills list"
+        },
+        "inventory": {
+          "name": "Inventory",
+          "description": "List of items and equipment"
+        },
+        "spells": {
+          "name": "Spells",
+          "description": "List of spells or abilities"
+        },
+        "equipment": {
+          "name": "Equipment",
+          "description": "Equipment table with stats"
+        },
+        "background": {
+          "name": "Background",
+          "description": "Character backstory and history"
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "General notes and information"
+        },
+        "blankStats": {
+          "name": "Blank Stats",
+          "description": "Empty stats section"
+        },
+        "blankList": {
+          "name": "Blank List",
+          "description": "Empty list section"
+        },
+        "blankText": {
+          "name": "Blank Text",
+          "description": "Empty text section"
+        },
+        "blankTable": {
+          "name": "Blank Table",
+          "description": "Empty table section"
+        }
       }
     },
     "passivePerception": "Passive Perception",
@@ -913,7 +947,9 @@
       "customHeading": "Custom Color",
       "pickerTitle": "Pick a custom color",
       "hexHint": "Enter hex code (e.g., #b91c1c)",
-      "customLabel": "Custom: {{hex}}"
+      "customLabel": "Custom: {{hex}}",
+      "hexAria": "Custom colour hex code",
+      "invalidHex": "Enter a colour as #rgb or #rrggbb"
     },
     "personalTokenNote": "Saves as personal token",
     "colorPresets": {
@@ -945,7 +981,7 @@
   },
   "editor": {
     "validationError": "Validation Error: {{message}}",
-    "saveFailed": "Failed to save character. Please try again.",
+    "saveFailed": "Failed to save character",
     "loadingCharacterSheet": "Loading character sheet...",
     "errorBoundaryTitle": "Error Loading Character Sheet",
     "errorBoundaryDefaultMessage": "An unexpected error occurred while loading the character sheet.",
@@ -966,7 +1002,12 @@
       "invalidImageType": "Please select an image file",
       "imageTooLarge": "Image must be smaller than {{limit}}",
       "tokenUploadFailed": "Failed to upload token image"
-    }
+    },
+    "signedOutNotSaved": "Not saved: you've been signed out. Sign in again in a new tab, then press Save.",
+    "staleReloaded": "This character was changed while you had it open, so your changes were not saved. It has been loaded again; make them on the new version.",
+    "staleReopen": "This character was changed while you had it open, so your changes were not saved. The sheet has been loaded again; open the editor to make them on the new version.",
+    "notSavedIssues": "Not saved. {{issues}}",
+    "saveFailedRetry": "Failed to save character. Please try again."
   },
   "viewer": {
     "unknownPlayer": "Unknown Player",

@@ -4,12 +4,16 @@
 // ============================================
 
 import { useState, useEffect, useCallback } from 'react';
-import { isCampaignDm } from '@/utils/campaignRoles';
+import { canEditCharacterIn, characterEditRefusal } from '@/services/permissions';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, AlertCircle, Loader2, Lock, Download, FileText } from 'lucide-react';
 import NewCharacterTemplateModal from '@/components/character/NewCharacterTemplateModal';
 import CharacterSheetSkeleton from '@/components/skeletons/CharacterSheetSkeleton';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
+import SignedOutNotice from '@/components/common/SignedOutNotice';
+import { useUnsavedWorkGuard } from '@/hooks/useUnsavedWorkGuard';
+import { reportSignedIn, reportSignedOut } from '@/services/unsavedWork';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import characterService from '@/services/character.service';
@@ -18,11 +22,14 @@ import { CharacterSheetRouter } from '@/components/character-sheets/CharacterShe
 import type { Character, Campaign } from '@/types';
 import Button from '@/components/ui/Button';
 import { apiErrorMessage, apiValidationIssues, errorMessage } from '@/utils/errors';
+import { isStaleCharacterSave } from '@/utils/staleCharacter';
+import { isSignedOutSave } from '@/utils/signedOut';
 import type { CharacterData } from '@/types';
 
 export default function CharacterEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation(['character', 'common']);
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -37,9 +44,13 @@ export default function CharacterEditorPage() {
   // by the sheet itself, which is the only thing that knows: it owns the form
   // state. Reset on save and whenever the sheet returns to view mode.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const signedOut = useUnsavedWorkGuard(hasUnsavedChanges);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
+  // Changed to open a fresh sheet on a character loaded again, discarding the
+  // editor's own copy of the old one.
+  const [sheetKey, setSheetKey] = useState(0);
 
 
   // ============================================
@@ -62,9 +73,7 @@ export default function CharacterEditorPage() {
         // Check permissions
         const canEdit = await checkEditPermission(fetchedCharacter);
         if (!canEdit) {
-          setPermissionError(
-            'You do not have permission to edit this character. Only the owner or the DM of the assigned campaign can edit characters.'
-          );
+          setPermissionError(characterEditRefusal(user, fetchedCharacter));
           return;
         }
 
@@ -97,29 +106,20 @@ export default function CharacterEditorPage() {
 
   const checkEditPermission = async (char: Character): Promise<boolean> => {
     if (!user) return false;
+    if (!char.campaignId) return char.userId === user.id;
 
-    // User owns the character
-    if (char.userId === user.id) {
-      return true;
+    // In a campaign, the rule is the campaign's: its DM may edit (the person
+    // running the game now, not whoever created it), and an owner who is a
+    // spectator there may not, as the server refuses the save. Should the
+    // campaign not load, ownership alone decides and the server has the last
+    // word.
+    try {
+      const camp = await campaignService.getCampaign(char.campaignId);
+      return canEditCharacterIn(user, char, camp);
+    } catch (err) {
+      console.error('Failed to check campaign permission:', err);
+      return char.userId === user.id;
     }
-
-    // Character is assigned to a campaign — the DM of that campaign may edit it.
-    // That is the person currently running the game, not the person who created
-    // the campaign: after a handover those are different people, and asking for
-    // the owner let the previous DM keep an edit they should have lost while
-    // denying it to the DM who should have gained it.
-    if (char.campaignId) {
-      try {
-        const camp = await campaignService.getCampaign(char.campaignId);
-        if (isCampaignDm(camp, user.id)) {
-          return true;
-        }
-      } catch (err) {
-        console.error('Failed to check campaign permission:', err);
-      }
-    }
-
-    return false;
   };
 
   // ============================================
@@ -141,11 +141,17 @@ export default function CharacterEditorPage() {
         // the *old* column value on every save, which counted as an explicit
         // name and suppressed the sync, so renaming on the sheet never reached
         // the gallery or the title bar from this page.
-        // Use the new tokenImageUrl if provided, otherwise keep the existing one
         const updated = await characterService.updateCharacter(character.id, {
           data,
-          tokenImageUrl: tokenImageUrl !== undefined ? tokenImageUrl : (character.tokenImageUrl || undefined),
+          // The version the sheet was opened on, so a save made after the
+          // character changed elsewhere is refused and cannot undo that change.
+          updatedAt: character.updatedAt,
+          // Only a newly uploaded picture. Sending back the one this page
+          // loaded would put it back if it had been changed since.
+          ...(tokenImageUrl !== undefined ? { tokenImageUrl } : {}),
         });
+
+        reportSignedIn();
 
         // Update local state
         setCharacter(updated);
@@ -157,20 +163,49 @@ export default function CharacterEditorPage() {
       } catch (err: unknown) {
         console.error('Failed to save character:', err);
 
-        // Show detailed validation errors if available
+        // Signed out meanwhile: the page has stayed put with the edits, and
+        // the notice says how to save them.
+        if (isSignedOutSave(err)) {
+          reportSignedOut();
+          showToast(t('character:editor.signedOutNotSaved'), 'error');
+          throw err;
+        }
+
+        // TODO(sheets): this page has no live connection, so hit points changed
+        // at the table since it opened make its next save stale, and the reload
+        // below throws away everything the user typed. Offer to keep the edits,
+        // for instance by carrying the table's changed fields into the form and
+        // saving again.
+        if (isStaleCharacterSave(err)) {
+          showToast(t('character:editor.staleReloaded'), 'error');
+          try {
+            setCharacter(await characterService.getCharacter(character.id));
+            setHasUnsavedChanges(false);
+            setSheetKey((key) => key + 1);
+          } catch (reloadError) {
+            console.error('Failed to reload character:', reloadError);
+          }
+          throw err;
+        }
+
+        // Said in a toast, and thrown on so the sheet stays in edit mode with
+        // everything typed into it. This used to set the page's load error,
+        // which replaced the editor with "Failed to Load Character" and threw
+        // the unsaved edits away.
         const validationErrors = apiValidationIssues(err);
         if (validationErrors) {
-          const errorMessages = validationErrors.map((e) => `${e.path}: ${e.message}`).join('\n');
-          setError(`Validation errors:\n${errorMessages}`);
+          const errorMessages = validationErrors.map((e) => `${e.path}: ${e.message}`).join('; ');
+          showToast(t('character:editor.notSavedIssues', { issues: errorMessages }), 'error');
           console.error('Validation errors:', validationErrors);
         } else {
-          setError(apiErrorMessage(err) || errorMessage(err) || 'Failed to save character');
+          showToast(apiErrorMessage(err) || errorMessage(err) || t('character:editor.saveFailed'), 'error');
         }
+        throw err;
       } finally {
         setSaving(false);
       }
     },
-    [character]
+    [character, showToast]
   );
 
   // ============================================
@@ -376,7 +411,9 @@ export default function CharacterEditorPage() {
 
       {/* Character Sheet Editor */}
       <div className="p-4">
+        {signedOut && <SignedOutNotice />}
         <CharacterSheetRouter
+          key={sheetKey}
           onDirtyChange={setHasUnsavedChanges}
           character={character}
           mode="edit"

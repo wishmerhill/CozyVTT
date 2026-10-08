@@ -200,11 +200,7 @@ export function probeWallDistance(
  * Point-in-polygon test using the ray casting method.
  * Returns true if `point` is inside `visibilityPolygon`.
  */
-export function isPointVisible(
-  point: Point,
-  _viewerPos: Point,
-  visibilityPolygon: VisibilityPolygon
-): boolean {
+export function isPointVisible(point: Point, visibilityPolygon: VisibilityPolygon): boolean {
   const { x, y } = point;
   const poly = visibilityPolygon.points;
   const n = poly.length;

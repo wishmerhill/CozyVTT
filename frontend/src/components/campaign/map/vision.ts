@@ -123,15 +123,30 @@ export interface VisionState {
   all: VisionSource[];
 }
 
+export interface VisionOptions {
+  /**
+   * Upstream's per-map Global Illumination: everything in line of sight counts
+   * as lit. In this lighting model that folds every viewer's sight radius to
+   * unlimited (0), matching what the server sends the player.
+   */
+  globalIllumination?: boolean;
+  /**
+   * Reach of the outdoor window/open-door light beams, in grid cells. <= 0
+   * (the default) disables window-light computation entirely.
+   */
+  windowLightRadiusCells?: number;
+}
+
 /** Token center (canvas px) + sight radius (px) for a viewer token. */
-function tokenSource(token: Token, viewport: Viewport): { cx: number; cy: number; r: number } {
+function tokenSource(token: Token, viewport: Viewport, globalIllumination = false): { cx: number; cy: number; r: number } {
   // Token grid coords use Y=0 at bottom; canvas pixel coords use Y=0 at top.
   return {
     cx: (token.position.x + token.size.width / 2) * viewport.gridSize,
     cy: gridYToCentrePx(token.position.y, token.size.height, viewport.mapHeight, viewport.gridSize),
     // Default sight radius of 3 grid squares (D&D 5e standard human vision).
     // 0 = unlimited (DM override).
-    r: (token.sightRadius ?? 3) * viewport.gridSize,
+    // Global Illumination makes every viewer's sight unlimited.
+    r: globalIllumination ? 0 : (token.sightRadius ?? 3) * viewport.gridSize,
   };
 }
 
@@ -145,7 +160,7 @@ function segmentMidpoint(seg: WallSegment): { cx: number; cy: number } {
  * lights. Order matches the legacy render pipeline: tokens first, then
  * lights.
  *
- * `windowLightRadiusCells` <= 0 disables window-light computation entirely
+ * `options.windowLightRadiusCells` <= 0 disables window-light computation entirely
  * (the caller passes 0 for indoor maps, where it is never drawn — see
  * `drawDynamicLighting`'s `isOutdoor` gate — so skipping the raycasts here
  * avoids paying for them on the common indoor path).
@@ -155,12 +170,14 @@ export function computeVisionState(
   enabledLights: readonly LightSource[],
   wallSegments: readonly WallSegment[],
   viewport: Viewport,
-  windowLightRadiusCells = 0
+  options: VisionOptions = {}
 ): VisionState {
   const { w: mapWidthPx, h: mapHeightPx } = mapSizePx(viewport);
+  const globalIllumination = options.globalIllumination ?? false;
+  const windowLightRadiusCells = options.windowLightRadiusCells ?? 0;
 
   const tokenVision: VisionSource[] = myTokens.map((token) => {
-    const { cx, cy, r } = tokenSource(token, viewport);
+    const { cx, cy, r } = tokenSource(token, viewport, globalIllumination);
     const poly = computeVisibility({ x: cx, y: cy }, wallSegments as WallSegment[], mapWidthPx, mapHeightPx, r);
     return { poly, cx, cy };
   });
@@ -168,7 +185,7 @@ export function computeVisionState(
   // A radius of 0 already means unbounded, so that polygon *is* the line of
   // sight — only a token with a real radius needs the second raycast.
   const tokenSight: VisionSource[] = myTokens.map((token, i) => {
-    const { cx, cy, r } = tokenSource(token, viewport);
+    const { cx, cy, r } = tokenSource(token, viewport, globalIllumination);
     if (r <= 0) return tokenVision[i];
     const poly = computeVisibility({ x: cx, y: cy }, wallSegments as WallSegment[], mapWidthPx, mapHeightPx, 0);
     return { poly, cx, cy };
@@ -228,7 +245,7 @@ export interface VisionCache {
     enabledLights: readonly LightSource[],
     wallSegments: readonly WallSegment[],
     viewport: Viewport,
-    windowLightRadiusCells?: number
+    options?: VisionOptions
   ): VisionState;
 }
 
@@ -255,8 +272,10 @@ export function createVisionCache(): VisionCache {
   const windowCache = new Map<string, CachedWindowSource>();
 
   return {
-    compute(myTokens, enabledLights, wallSegments, viewport, windowLightRadiusCells = 0) {
+    compute(myTokens, enabledLights, wallSegments, viewport, options = {}) {
       const { w: mapWidthPx, h: mapHeightPx } = mapSizePx(viewport);
+      const globalIllumination = options.globalIllumination ?? false;
+      const windowLightRadiusCells = options.windowLightRadiusCells ?? 0;
 
       // Any wall mutation (or a map switch) replaces the array reference.
       if (wallSegments !== lastWalls) {
@@ -270,7 +289,7 @@ export function createVisionCache(): VisionCache {
 
       const seenTokens = new Set<string>();
       const tokenVision: VisionSource[] = myTokens.map((token) => {
-        const { cx, cy, r } = tokenSource(token, viewport);
+        const { cx, cy, r } = tokenSource(token, viewport, globalIllumination);
         seenTokens.add(token.id);
         const hit = tokenCache.get(token.id);
         if (hit && hit.x === cx && hit.y === cy && hit.r === r) return hit.src;
@@ -285,7 +304,7 @@ export function createVisionCache(): VisionCache {
       // A token with no radius is already unbounded, so it costs nothing extra;
       // only a token with a real sight radius adds a second raycast.
       const tokenSight: VisionSource[] = myTokens.map((token, i) => {
-        const { cx, cy, r } = tokenSource(token, viewport);
+        const { cx, cy, r } = tokenSource(token, viewport, globalIllumination);
         if (r <= 0) return tokenVision[i];
         const hit = sightCache.get(token.id);
         if (hit && hit.x === cx && hit.y === cy) return hit.src;

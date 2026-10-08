@@ -12,8 +12,20 @@ import errors from '../../public/locales/it/errors.json';
 import validation from '../../public/locales/it/validation.json';
 import setup from '../../public/locales/it/setup.json';
 import assets from '../../public/locales/it/assets.json';
+import characterEn from '../../public/locales/en/character.json';
+import commonEn from '../../public/locales/en/common.json';
+import campaignEn from '../../public/locales/en/campaign.json';
+import gamesystemsEn from '../../public/locales/en/game-systems.json';
+import authEn from '../../public/locales/en/auth.json';
+import adminEn from '../../public/locales/en/admin.json';
+import errorsEn from '../../public/locales/en/errors.json';
+import validationEn from '../../public/locales/en/validation.json';
+import setupEn from '../../public/locales/en/setup.json';
+import assetsEn from '../../public/locales/en/assets.json';
 
-// Initialize i18n for all tests
+// Initialize i18n for all tests. Italian is the default; English is loaded
+// too, so a test written against the English UI can switch with
+// `renderInEnglish()` from ./i18nLanguage.
 i18n.use(initReactI18next).init({
   lng: 'it',
   fallbackLng: 'it',
@@ -29,6 +41,18 @@ i18n.use(initReactI18next).init({
       validation,
       setup,
       assets,
+    },
+    en: {
+      'character': characterEn,
+      'common': commonEn,
+      'campaign': campaignEn,
+      'game-systems': gamesystemsEn,
+      'auth': authEn,
+      'admin': adminEn,
+      'errors': errorsEn,
+      'validation': validationEn,
+      'setup': setupEn,
+      'assets': assetsEn,
     },
   },
   interpolation: {

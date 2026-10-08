@@ -20,6 +20,7 @@
  * document as a page.
  */
 
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, Loader2, Pencil, Save, X } from 'lucide-react';
 import Markdown from '@/components/common/Markdown';
@@ -77,6 +78,7 @@ export default function DocumentReader({
   canEdit = false,
   onSaved,
 }: DocumentReaderProps) {
+  const { t } = useTranslation('assets');
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -233,13 +235,36 @@ export default function DocumentReader({
              not one; that was checked, not assumed.
 
              allow-scripts is needed because the viewers themselves are script.
-             allow-same-origin is deliberately absent. */
-          <iframe
-            src={url}
-            title={name}
-            sandbox="allow-scripts"
-            className="flex-1 w-full rounded-lg border border-moss-green/20 bg-white"
-          />
+             allow-same-origin is deliberately absent.
+
+             TODO(safari): Safari shows a blank frame here. The suspected
+             cause is the double sandbox, this attribute plus the sandbox
+             directive in the response's Content-Security-Policy; Safari
+             18.4's notes say that combination was fixed for a main frame
+             only. Confirm it from the frame request's status before
+             relaxing either one. The link below is the workaround. */
+          <>
+            {/* Some browsers show nothing at all for a PDF inside a page, and
+                the frame is white, so there is no way to tell that from a
+                slow load. Safari is the one reported. Opening it as a page of
+                its own always works, so say so where it will be read. */}
+            <p className="mb-2 text-xs text-ink-secondary">
+              {t('documents.notShowing')}{' '}
+              <button
+                type="button"
+                onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+                className="underline underline-offset-2 hover:text-brand-ink"
+              >
+                {t('documents.openPdfInNewTab')}
+              </button>
+            </p>
+            <iframe
+              src={url}
+              title={name}
+              sandbox="allow-scripts"
+              className="flex-1 w-full rounded-lg border border-moss-green/20 bg-white"
+            />
+          </>
         ) : loading ? (
           <div className="flex-1 flex items-center justify-center gap-2 text-sm text-ink-secondary">
             <Loader2 className="w-4 h-4 animate-spin" />

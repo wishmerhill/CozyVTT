@@ -204,6 +204,9 @@ export default function EditMapModal({
   const [ambientLightPreset, setAmbientLightPreset] = useState<AmbientLightPreset>('pitch_black');
   const [ambientColor, setAmbientColor] = useState(AMBIENT_PRESET_DEFAULTS.pitch_black.color);
   const [ambientOpacity, setAmbientOpacity] = useState(AMBIENT_PRESET_DEFAULTS.pitch_black.opacity);
+  const [fogEnabled, setFogEnabled] = useState(true);
+  const [globalIllumination, setGlobalIllumination] = useState(true);
+  const [explorationEnabled, setExplorationEnabled] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -245,6 +248,9 @@ export default function EditMapModal({
       setAmbientLightPreset(preset);
       setAmbientColor(map.ambientColor ?? AMBIENT_PRESET_DEFAULTS[preset].color);
       setAmbientOpacity(map.ambientOpacity ?? AMBIENT_PRESET_DEFAULTS[preset].opacity);
+      setFogEnabled(map.fogEnabled ?? true);
+      setGlobalIllumination(map.globalIllumination ?? true);
+      setExplorationEnabled(map.explorationEnabled ?? true);
       setPreviewZoom(1);
       setDetectedGrid(null);
       setIsDetecting(false);
@@ -317,6 +323,9 @@ export default function EditMapModal({
         ambientLightPreset,
         ambientColor: ambientColor || null,
         ambientOpacity,
+        fogEnabled,
+        globalIllumination,
+        explorationEnabled,
       };
       const updatedMap = await mapService.updateMap(campaignId, map.id, data);
       onUpdated(updatedMap);
@@ -561,6 +570,65 @@ export default function EditMapModal({
                         {t('lighting.enable')}
                       </span>
                       <p className="text-xs text-stone-gray/50">{t('map.modal.dynamicLightingHint')}</p>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Fog of War */}
+                <div className="mt-3 pt-3 border-t border-stone-gray/20">
+                  <label className="flex items-center gap-3 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={fogEnabled}
+                      onChange={(e) => setFogEnabled(e.target.checked)}
+                      className="w-4 h-4 accent-moss-green"
+                      aria-label={t('fog.enabledOnMap')}
+                    />
+                    <div>
+                      <span className="text-sm text-stone-gray group-hover:text-brand-ink transition-colors">
+                        {t('fog.title')}
+                      </span>
+                      <p className="text-xs text-stone-gray/50">{t('map.modal.fogHint')}</p>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Global Illumination */}
+                <div className="mt-3 pt-3 border-t border-stone-gray/20">
+                  <label className={`flex items-center gap-3 group ${lightingEnabled ? 'cursor-pointer' : 'opacity-50'}`}>
+                    <input
+                      type="checkbox"
+                      checked={globalIllumination}
+                      disabled={!lightingEnabled}
+                      onChange={(e) => setGlobalIllumination(e.target.checked)}
+                      className="w-4 h-4 accent-moss-green"
+                      aria-label={t('lighting.globalIllumination')}
+                    />
+                    <div>
+                      <span className="text-sm text-stone-gray group-hover:text-brand-ink transition-colors">
+                        {t('lighting.globalIllumination')}
+                      </span>
+                      <p className="text-xs text-stone-gray/50">{t('map.modal.globalIlluminationHint')}</p>
+                    </div>
+                  </label>
+                </div>
+
+                {/* Explored memory */}
+                <div className="mt-3 pt-3 border-t border-stone-gray/20">
+                  <label className={`flex items-center gap-3 group ${lightingEnabled ? 'cursor-pointer' : 'opacity-50'}`}>
+                    <input
+                      type="checkbox"
+                      checked={explorationEnabled}
+                      disabled={!lightingEnabled}
+                      onChange={(e) => setExplorationEnabled(e.target.checked)}
+                      className="w-4 h-4 accent-moss-green"
+                      aria-label={t('map.modal.rememberExplored')}
+                    />
+                    <div>
+                      <span className="text-sm text-stone-gray group-hover:text-brand-ink transition-colors">
+                        {t('map.modal.rememberExplored')}
+                      </span>
+                      <p className="text-xs text-stone-gray/50">{t('map.modal.rememberExploredHint')}</p>
                     </div>
                   </label>
                 </div>

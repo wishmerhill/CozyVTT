@@ -50,7 +50,8 @@ export default function PcTokenEditor({ token, campaignId, mapId, onClose, onTok
     if (isSaving.current) return;
     try {
       const result = await api.updateToken(campaignId, mapId, token.id, changes as Parameters<typeof api.updateToken>[3]);
-      onTokenUpdate(result.token);
+      // Null when the caller is no longer sent the token (e.g. the DM hid it).
+      if (result.token) onTokenUpdate(result.token);
       socket?.emitMapChange(mapId);
     } catch (err) {
       console.error('PcTokenEditor: failed to update token', err);

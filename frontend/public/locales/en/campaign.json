@@ -34,7 +34,7 @@
     "campaignDocuments": "Campaign documents",
     "showSessionPanel": "Show session panel",
     "hideSessionPanel": "Hide session panel",
-    "sessionPausedBanner": "Session is paused. Token movement is disabled and dice rolls are automatically secret.",
+    "sessionPausedBanner": "Session is paused. Token movement is disabled, and your dice rolls stay on your own screen.",
     "desktopRequiredTitle": "Desktop Required",
     "desktopRequiredDesc": "The campaign view is optimized for desktop screens (1024px+). Mobile support will be added in future updates."
   },
@@ -77,7 +77,7 @@
     "summaryTitle": "Session Summary",
     "sessionLabel": "Session",
     "saveGameState": "Save game state",
-    "saveGameStateHint": "Saves token positions, map, vibe, and spirit layer for session resume.",
+    "saveGameStateHint": "Keeps a snapshot of the current map's tokens, the vibe and the spirit layer with this session's record. Play always continues from the live table.",
     "notesPlaceholder": "What happened this session? Any notes for next time...",
     "notesHistoryHint": "Saved with this session and shown to everyone in the campaign under <strong>Session → Past Sessions</strong>, so your players can read back what happened.",
     "ending": "Ending...",
@@ -96,7 +96,7 @@
     "endedToast": "Session {{number}} ended.",
     "endedToastSaved": "Session {{number}} ended. State saved.",
     "pausedToast": "Session paused. Game state saved.",
-    "playersReadOnlyHint": "Players are in read-only mode.",
+    "playersReadOnlyHint": "Players can't move tokens, and their dice rolls stay on their own screens.",
     "inactiveHint": "Session ended. Start a new session when ready.",
     "errors": {
       "start": "Failed to start session",
@@ -231,7 +231,11 @@
       "ambientPresetCustom": "Custom",
       "ambientColorLabel": "Tint Color",
       "ambientOpacityLabel": "Darkness",
-      "environmentAmbientHint": "Sets the default mood for this map. The DM can switch it quickly during a session from the map toolbar."
+      "environmentAmbientHint": "Sets the default mood for this map. The DM can switch it quickly during a session from the map toolbar.",
+      "fogHint": "Cover the map and reveal it by hand from the Fog panel. Off, players see the whole map (dynamic lighting still applies)",
+      "globalIlluminationHint": "Everything in line of sight is lit, so every token sees as far as its line of sight. Untick to make sight radius, lights and darkvision matter",
+      "rememberExplored": "Remember Explored Areas",
+      "rememberExploredHint": "Places a player has seen stay on their map, greyed, until they see them again"
     }
   },
   "token": {
@@ -319,8 +323,24 @@
       "toggleVisibility": "Failed to toggle token visibility",
       "moveLayer": "Failed to move token between layers",
       "moveToMap": "Failed to move token to another map",
-      "removeFromMap": "Failed to remove token from map"
-    }
+      "removeFromMap": "Failed to remove token from map",
+      "toggleIdentityFailed": "Failed to toggle token identity"
+    },
+    "placeHiddenLabel": "Hidden from players on placement",
+    "placeHiddenHint": "Reveal later by right-clicking it — useful for a monster waiting in a room, a secret door, a trapped chest.",
+    "obscuredSuffix": "(obscured)",
+    "vision": {
+      "darkvisionLabel": "Darkvision",
+      "squares": "(squares)",
+      "darkvisionAria": "Darkvision in grid squares",
+      "darkvisionHint": "How far this token makes things out in the dark, beyond its own sight. 0 = none, 12 = {{distance}} on this map. Lit things are seen at any distance.",
+      "sightHeading": "Sight"
+    },
+    "unknownCreature": "Unknown creature",
+    "revealIdentity": "Reveal Identity",
+    "obscureIdentity": "Obscure Identity",
+    "revealIdentityShort": "Reveal identity",
+    "obscureIdentityShort": "Obscure identity"
   },
   "chat": {
     "title": "Chat",
@@ -379,9 +399,9 @@
     "critical": "Critical!",
     "fumble": "Fumble!",
     "you": "(You)",
-  "youRolled": "(you rolled)",
-  "dmRolled": "(DM rolled)",
-  "rolledBy": "(rolled by {{name}})",
+    "youRolled": "(you rolled)",
+    "dmRolled": "(DM rolled)",
+    "rolledBy": "(rolled by {{name}})",
     "secretDmView": "Secret (DM view)",
     "secretOwnBadge": "Secret",
     "secretHiddenFromPlayersTitle": "Hidden from the other players — your DM can still see it",
@@ -398,14 +418,14 @@
     "clearHistoryConfirmMessage": "Clear all roll history for everyone? This cannot be undone.",
     "noRollsYet": "No rolls yet. Roll some dice to get started!",
     "secretRollsHiddenHint": "Secret rolls are hidden. Use the eye button to show them.",
-  "secretToggleLabel": "Secret",
-  "hideSecretRollsTitle": "Hide secret rolls in this list (only affects your view)",
-  "showSecretRollsTitle": "Show secret rolls in this list (only affects your view)",
-  "savedRollsButton": "Saved",
-  "manageSavedRollsTitle": "Saved rolls — add, edit or delete",
-  "manageSavedRollsLabel": "Manage saved rolls",
-  "expressionPlaceholderExample": "e.g., 2d6+3, 1d20+5, 4d6kh3",
-    "pausedNotice": "Session paused — rolls are automatically secret.",
+    "secretToggleLabel": "Secret",
+    "hideSecretRollsTitle": "Hide secret rolls in this list (only affects your view)",
+    "showSecretRollsTitle": "Show secret rolls in this list (only affects your view)",
+    "savedRollsButton": "Saved",
+    "manageSavedRollsTitle": "Saved rolls — add, edit or delete",
+    "manageSavedRollsLabel": "Manage saved rolls",
+    "expressionPlaceholderExample": "e.g., 2d6+3, 1d20+5, 4d6kh3",
+    "pausedNotice": "Session paused: your rolls stay on your own screen.",
     "errorEmptyExpression": "Expression cannot be empty",
     "errorExpressionTooLong": "Expression too long (max 200 characters)",
     "errorInvalidCharacters": "Invalid characters in expression",
@@ -420,7 +440,11 @@
     "rollAgainIn": "You may roll again in: {{count}} second",
     "rollAgainIn_other": "You may roll again in: {{count}} seconds",
     "pressEnterToRoll": "Press Enter to roll",
-    "secretResultHint": "Hidden from other players — your DM can still see it"
+    "secretResultHint": "Hidden from other players — your DM can still see it",
+    "spectatorNotice": "You are watching this campaign: the dice are the players' to roll.",
+    "spectatorCannotRoll": "Spectators watch the dice; they cannot roll.",
+    "deletedAccount": "a deleted account",
+    "deletedAccountSubject": "A deleted account"
   },
   "initiative": {
     "title": "Initiative",
@@ -474,12 +498,30 @@
     "setVibeTo": "Set vibe to {{name}}",
     "waitingForDm": "Waiting for the DM to set the scene...",
     "effects": {
-      "rain": { "label": "Rain", "description": "Falling rain drops" },
-      "mist": { "label": "Mist", "description": "Drifting fog banks" },
-      "leaves": { "label": "Leaves", "description": "Falling autumn leaves" },
-      "sparkles": { "label": "Sparkles", "description": "Twinkling magic sparks" },
-      "snow": { "label": "Snow", "description": "Gentle snowfall" },
-      "wind": { "label": "Wind", "description": "Sweeping gusts of wind" }
+      "rain": {
+        "label": "Rain",
+        "description": "Falling rain drops"
+      },
+      "mist": {
+        "label": "Mist",
+        "description": "Drifting fog banks"
+      },
+      "leaves": {
+        "label": "Leaves",
+        "description": "Falling autumn leaves"
+      },
+      "sparkles": {
+        "label": "Sparkles",
+        "description": "Twinkling magic sparks"
+      },
+      "snow": {
+        "label": "Snow",
+        "description": "Gentle snowfall"
+      },
+      "wind": {
+        "label": "Wind",
+        "description": "Sweeping gusts of wind"
+      }
     },
     "noOverlayTitle": "No overlay",
     "activeEffectHint": "Active: {{effect}}. Click again to clear.",
@@ -524,7 +566,13 @@
     "errorNamesUnique": "Period names must be unique.",
     "errorInvalidHue": "\"{{name}}\" has an invalid hue color. Use format #RRGGBB.",
     "saved": "Vibe periods saved!",
-    "saveFailed": "Failed to save vibe settings"
+    "saveFailed": "Failed to save vibe settings",
+    "audioTrackLabel": "Audio Track (optional)",
+    "audioTrackAria": "Audio track for {{name}}",
+    "audioLoading": "Loading audio library…",
+    "audioTrackHint": "Loops for everyone while this period is the vibe. A period with no audio silences the table when chosen. Upload tracks in the Asset Library (type: Audio).",
+    "stopTrackReturnToVibe": "Stop this track and return to the vibe audio",
+    "trackerOffHint": "The vibe tracker is off for this campaign. Open the period editor with the gear above and save its periods to turn it on."
   },
   "rollPicker": {
     "rollFor": "Roll for {{name}}",
@@ -693,7 +741,7 @@
     "memberCount_one": "{{count}} member",
     "removeMemberAria": "Remove {{name}} from the campaign",
     "deleteCampaign": "Delete Campaign",
-    "deleteCampaignHint": "Permanently deletes this campaign and all associated maps, tokens, chat history, and session records. Uploaded characters and assets are <strong>not</strong> deleted — they remain in your library.",
+    "deleteCampaignHint": "Permanently deletes this campaign and all associated maps, tokens, chat history, and session records. Characters and uploaded assets are <strong>not</strong> deleted: characters stay with their owners, and each uploaded file moves to the personal library of whoever uploaded it.",
     "deleteCampaignCannotUndo": "This action <strong>cannot be undone</strong>.",
     "typeToConfirm": "Type",
     "deleting": "Deleting…",
@@ -843,7 +891,8 @@
     },
     "light": {
       "title": "Light Source"
-    }
+    },
+    "saveChangeFailed": "Could not save that change to the token"
   },
   "spiritLayer": {
     "title": "Spirit Layer",
@@ -862,10 +911,22 @@
       "custom": "Your own hue for a unique realm"
     },
     "customEffects": {
-      "wispy": { "label": "Particles", "description": "Rising motes" },
-      "ethereal": { "label": "Shimmer", "description": "Bright sweep" },
-      "shadow": { "label": "Shadow", "description": "Dark fog" },
-      "dream": { "label": "Rainbow", "description": "Colour shift" }
+      "wispy": {
+        "label": "Particles",
+        "description": "Rising motes"
+      },
+      "ethereal": {
+        "label": "Shimmer",
+        "description": "Bright sweep"
+      },
+      "shadow": {
+        "label": "Shadow",
+        "description": "Dark fog"
+      },
+      "dream": {
+        "label": "Rainbow",
+        "description": "Colour shift"
+      }
     },
     "realmAccessTitle": "Spirit Realm Access",
     "realmRevealed": "Spirit realm revealed to all players",
@@ -971,10 +1032,21 @@
     "confirmHideAll": "Click again to confirm: hide the entire map",
     "confirmQuestion": "Confirm?",
     "dragHint": "Drag a box over the map. The selection snaps to grid squares — click a single square to {{mode}} just that one.",
-    "escHint": "Esc or right-click drag to cancel."
+    "escHint": "Esc or right-click drag to cancel.",
+    "enabledOnMap": "Fog of war on this map",
+    "offHint": "Fog is off. Players see the whole map (dynamic lighting still applies). What you had revealed is kept for when you turn it back on.",
+    "resetExploredConfirmTitle": "Click again to confirm: forget what every player has seen",
+    "resetExploredTitle": "Reset explored areas: players forget what they have seen of this map",
+    "resetExplored": "Reset explored areas",
+    "confirmShort": "Confirm?",
+    "resetExploredHint": "Forgets what every player has seen of this map. Their view now is unchanged.",
+    "revealBoxAria": "Fog reveal box",
+    "hideBoxAria": "Fog hide box",
+    "revealAllAria": "Reveal entire map",
+    "hideAllAria": "Hide entire map"
   },
   "lighting": {
-    "title": "Lighting",
+    "title": "Lights",
     "enable": "Enable Dynamic Lighting",
     "addLight": "Add Light",
     "bright": "Bright",
@@ -994,7 +1066,7 @@
     "clearAll": "Clear all ({{count}})",
     "confirmClearAll": "Confirm Clear All",
     "pickCustomColor": "Pick custom color",
-    "dynamicLightingOff": "Dynamic lighting is off. Enable it in Map Settings for lights to affect player visibility.",
+    "dynamicLightingOff": "Dynamic lighting is off. Enable it in Edit Map for lights to affect player visibility.",
     "ambientControlsTitle": "Ambient",
     "candle": "Candle",
     "torch": "Torch",
@@ -1014,7 +1086,9 @@
     "sceneLightingSubtitle": "Environment type and ambient light for the current map",
     "sceneLightingNoMap": "Load a map to configure its scene lighting.",
     "darkvisionOpacityLabel": "Darkvision Brightness",
-    "previewPlayerViewLabel": "👁️ Preview Player View"
+    "previewPlayerViewLabel": "👁️ Preview Player View",
+    "globalIllumination": "Global illumination",
+    "noLightsNoGlobalIllumination": "No lights placed and Global Illumination is off: players see only their own sight and darkvision."
   },
   "tools": {
     "dmTools": "DM Tools",
@@ -1148,6 +1222,22 @@
     "failedToLoadMapImage": "Failed to load map image",
     "checkMapImageUrl": "Check map image URL",
     "noMapLoaded": "No map loaded",
-    "uploadMapHint": "Upload a map to get started"
+    "uploadMapHint": "Upload a map to get started",
+    "preview": {
+      "selectAria": "Player or token to preview as",
+      "nothing": "Nothing to preview",
+      "players": "Players",
+      "tokens": "Tokens",
+      "allPlayerTokens": "All player tokens"
+    },
+    "noPicture": {
+      "title": "This map has no picture.",
+      "dmHint": "Choose one in Edit Map; its walls, tokens and fog are kept.",
+      "playerHint": "The DM has to choose one before the map can be shown."
+    },
+    "duplicateTokenFailed": "Failed to duplicate the token",
+    "savedAsTemplate": "Saved {{name}} as a template",
+    "saveAsTemplateFailed": "Could not save the token as a template",
+    "moveTokenToMapFailed": "Failed to move the token to that map"
   }
 }

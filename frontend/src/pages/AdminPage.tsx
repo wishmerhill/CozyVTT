@@ -8,7 +8,7 @@
 // ============================================
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import i18n from '@/i18n/i18n';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useNavigate } from 'react-router-dom';
@@ -65,9 +65,10 @@ import type {
   AdminBackup,
   Asset,
   Campaign,
+  DeletionBlocker,
 } from '@/types';
 import { PlatformRole, AssetType, AssetScope } from '@/types';
-import { api } from '@/services/api';
+import { api, type RestoreReply } from '@/services/api';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
   PRESET_THEMES,
@@ -80,8 +81,9 @@ import TableSkeleton from '@/components/skeletons/TableSkeleton';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import LanguageSelector from '@/components/common/LanguageSelector';
 import Button from '@/components/ui/Button';
-import { apiErrorMessage } from '@/utils/errors';
+import { apiErrorMessage, apiDeletionBlockers } from '@/utils/errors';
 import { assetScopeLabel } from '@/utils/assetUrl';
+import DeletionBlockers from '@/components/admin/DeletionBlockers';
 
 /** The four colours the appearance form edits. */
 interface AppearanceColors {
@@ -191,6 +193,8 @@ export default function AdminPage() {
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [deleteEmail, setDeleteEmail] = useState('');
   const [deleteError, setDeleteError] = useState('');
+  // Campaigns the user runs, which the server says must be handed over or deleted first.
+  const [deleteBlockers, setDeleteBlockers] = useState<DeletionBlocker[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Reset password flow
@@ -276,7 +280,7 @@ export default function AdminPage() {
   const [restoring, setRestoring] = useState(false);
   const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
   const [restoreError, setRestoreError] = useState('');
-  const [restoreSuccess, setRestoreSuccess] = useState(false);
+  const [restoreResult, setRestoreResult] = useState<RestoreReply | null>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
   // ---- Activity ----
@@ -366,7 +370,7 @@ export default function AdminPage() {
     try {
       setBackups(await adminService.listBackups());
     } catch (err: unknown) {
-      setBackupsError(err instanceof Error ? err.message : t('common:error'));
+      setBackupsError(apiErrorMessage(err) ?? t('admin:backups.loadFailed'));
     } finally {
       setBackupsLoading(false);
     }
@@ -571,11 +575,17 @@ export default function AdminPage() {
       setDeleteEmail('');
       showToast(`${t('common:delete')} "${deletedName}"`, 'success');
     } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      setDeleteError(apiErrorMessage(e) ?? t('admin:users.deleteUserFailed'));
+      setDeleteError(apiErrorMessage(err) ?? t('admin:users.deleteUserFailed'));
+      setDeleteBlockers(apiDeletionBlockers(err) ?? []);
     } finally {
       setIsDeleting(false);
     }
+  };
+
+  const clearDeleteBlocker = (campaignId: string) => {
+    const left = deleteBlockers.filter((c) => c.id !== campaignId);
+    setDeleteBlockers(left);
+    if (left.length === 0) setDeleteError('');
   };
 
   const handleCopyToClipboard = async (text: string, setCopiedFn: (v: boolean) => void) => {
@@ -601,6 +611,7 @@ export default function AdminPage() {
     setDeletingUser(null);
     setDeleteEmail('');
     setDeleteError('');
+    setDeleteBlockers([]);
     setDeletingUserAssetCount(0);
   };
 
@@ -784,6 +795,9 @@ export default function AdminPage() {
     }
   };
 
+  // TODO(ui): the bin button in the Backups list calls this directly, so one
+  // click deletes a backup for good with no confirmation. Ask first, naming
+  // the file, with a ConfirmDialog as the restore below does.
   const handleDeleteBackup = async (filename: string) => {
     setDeletingBackupFile(filename);
     try {
@@ -808,8 +822,7 @@ export default function AdminPage() {
     setRestoring(true);
     setRestoreError('');
     try {
-      await adminService.restoreBackup(restoreFile);
-      setRestoreSuccess(true);
+      setRestoreResult(await adminService.restoreBackup(restoreFile));
       setRestoreFile(null);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
@@ -1505,13 +1518,24 @@ export default function AdminPage() {
                                       {deletingUserAssetCount > 0 && (
                                         <div className="flex items-start gap-2 mb-3 p-2.5 bg-warning/10 border border-warning/30 rounded-lg text-xs text-warning-ink">
                                           <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-warning-ink" />
-                                          <span dangerouslySetInnerHTML={{
-                                            __html: t('admin:users.deleteAssetWarning', { count: deletingUserAssetCount })
-                                          }} />
+                                          <span>
+                                            <Trans
+                                              t={t}
+                                              i18nKey="admin:users.deleteAssetWarning"
+                                              count={deletingUserAssetCount}
+                                              components={{
+                                                strong: <strong />,
+                                                assetsTab: <button onClick={() => { closeDeleteModal(); setActiveTab('assets'); }} className="underline hover:no-underline" />,
+                                              }}
+                                            />
+                                          </span>
                                         </div>
                                       )}
                                       {deleteError && (
                                         <p className="text-xs text-danger-ink mb-2">{deleteError}</p>
+                                      )}
+                                      {deleteBlockers.length > 0 && (
+                                        <DeletionBlockers campaigns={deleteBlockers} onCleared={clearDeleteBlocker} onError={setDeleteError} />
                                       )}
                                       <div className="flex items-center gap-2">
                                         <input
@@ -1657,7 +1681,7 @@ export default function AdminPage() {
 
                         // Thumb URL
                         const thumbUrl = asset.type === AssetType.AVATAR
-                          ? api.getAssetUrl(asset.uploadedById, 'avatars')
+                          ? (asset.uploadedById ? api.getAssetUrl(asset.uploadedById, 'avatars') : '')
                           : asset.type === AssetType.MAP
                             ? api.getAssetUrl(asset.id, 'maps')
                             : asset.type === AssetType.TOKEN
@@ -2057,7 +2081,12 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                   <p className="text-xs text-warm-gray/70 mt-3">
-                    {t('admin:settings.uploadLimitsHint', { size: requiredProxyBodyMB(serverConfig.uploadLimits) })}
+                    <Trans
+                      t={t}
+                      i18nKey="admin:settings.uploadLimitsHint"
+                      values={{ size: requiredProxyBodyMB(serverConfig.uploadLimits) }}
+                      components={{ strong: <strong />, code: <code className="font-mono bg-warm-gray/10 px-1 rounded" /> }}
+                    />
                   </p>
                 </div>
               ) : (
@@ -2320,11 +2349,16 @@ export default function AdminPage() {
                 <h3 className="font-semibold text-danger-ink text-sm">{t('admin:backups.restoreSection')}</h3>
               </div>
               <div className="p-5 space-y-4">
-                {restoreSuccess ? (
+                {restoreResult ? (
                   <div className="bg-moss-green/10 border border-moss-green/30 rounded-lg p-4 text-center space-y-2">
                     <p className="text-sm font-semibold text-brand-ink">{t('admin:backups.restoreSuccess')}</p>
                     <p className="text-xs text-warm-gray">
-                      {t('admin:backups.restoreSuccessDesc')}
+                      <Trans
+                        t={t}
+                        i18nKey="admin:backups.restoreSuccessDesc"
+                        values={{ file: restoreResult.safetyBackup }}
+                        components={{ mono: <span className="font-mono" /> }}
+                      />
                     </p>
                     <Button
                       onClick={() => window.location.href = '/login'}

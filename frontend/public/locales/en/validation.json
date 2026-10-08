@@ -35,5 +35,13 @@
   "arrayMin": "Select at least {{min}} item(s)",
   "arrayMax": "You can select at most {{max}} items",
   "uniqueName": "An item with this name already exists",
-  "invalidFormat": "Invalid format"
+  "invalidFormat": "Invalid format",
+  "passwordRules": {
+    "minLength": "At least 12 characters",
+    "uppercase": "One uppercase letter",
+    "lowercase": "One lowercase letter",
+    "number": "One number",
+    "special": "One special character, such as ! @ # $ %",
+    "listAria": "Password requirements"
+  }
 }

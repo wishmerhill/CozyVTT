@@ -203,5 +203,14 @@
     "daysAgo": "{{days}} days ago",
     "today": "Today",
     "yesterday": "Yesterday"
+  },
+  "continue": "Continue",
+  "signedOut": {
+    "title": "You've been signed out.",
+    "body": "Your changes are still here, but they can't be saved until you sign in again. <signIn>Sign in in a new tab</signIn>, then come back and press Save."
+  },
+  "connection": {
+    "lostRetry": "Connection lost. Click Retry to try again.",
+    "failedToConnect": "Failed to connect to campaign"
   }
 }

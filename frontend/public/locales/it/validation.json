@@ -35,5 +35,13 @@
   "arrayMin": "Seleziona almeno {{min}} elemento/i",
   "arrayMax": "Puoi selezionare al massimo {{max}} elementi",
   "uniqueName": "Esiste già un elemento con questo nome",
-  "invalidFormat": "Formato non valido"
+  "invalidFormat": "Formato non valido",
+  "passwordRules": {
+    "minLength": "Almeno 12 caratteri",
+    "uppercase": "Una lettera maiuscola",
+    "lowercase": "Una lettera minuscola",
+    "number": "Un numero",
+    "special": "Un carattere speciale, come ! @ # $ %",
+    "listAria": "Requisiti della password"
+  }
 }

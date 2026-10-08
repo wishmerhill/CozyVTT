@@ -12,8 +12,9 @@
  * rulebook the whole table is meant to read.
  */
 
+import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, ExternalLink, FilePlus, Link2, Loader2, Unlink, Upload } from 'lucide-react';
+import { BookOpen, ExternalLink, FilePlus, Link2, Loader2, Trash2, Unlink, Upload } from 'lucide-react';
 import { Modal, Button } from '@/components/ui';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
 import DocumentReader, { documentFormat, FORMAT_LABEL } from './DocumentReader';
@@ -33,12 +34,14 @@ interface CampaignDocumentsModalProps {
 }
 
 export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, isDM }: CampaignDocumentsModalProps) {
+  const { t } = useTranslation(['assets', 'common']);
   const [shared, setShared] = useState<CampaignDocument[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [reading, setReading] = useState<CampaignDocument | null>(null);
   const [toUnshare, setToUnshare] = useState<CampaignDocument | null>(null);
+  const [toDelete, setToDelete] = useState<CampaignDocument | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // DM only: what could be shared.
@@ -50,7 +53,7 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
   const { user } = useAuth();
   const isAdmin = user?.platformRole === PlatformRole.ADMIN;
   /** Edit rights: the uploader or an admin. The server decides for real. */
-  const canEdit = (doc: CampaignDocument) => isAdmin || doc.uploadedBy.id === user?.id;
+  const canEdit = (doc: CampaignDocument) => isAdmin || (doc.uploadedBy !== null && doc.uploadedBy.id === user?.id);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,6 +116,27 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
     }
   };
 
+  /**
+   * Delete one of the campaign's own documents. The server lets the campaign's
+   * DM delete its campaign assets, and this is where the DM sees them; it is
+   * also the only way to remove one whose uploader has deleted their account.
+   */
+  const handleDelete = async () => {
+    if (!toDelete) return;
+    const doc = toDelete;
+    setToDelete(null);
+    setBusyId(doc.id);
+    setError(null);
+    try {
+      await api.deleteAsset(doc.id);
+      setShared((prev) => prev.filter((d) => d.id !== doc.id));
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? t('assets:documents.deleteFailed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <>
       <Modal open={isOpen} onClose={onClose} title="Campaign documents" icon={BookOpen} size="lg">
@@ -154,7 +178,7 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
                       {doc.name}
                     </button>
                     <p className="text-[11px] text-ink-secondary truncate">
-                      {FORMAT_LABEL[documentFormat(doc.originalName)]} · shared by {doc.linkedBy.displayName}
+                      {FORMAT_LABEL[documentFormat(doc.originalName)]} · shared by {doc.linkedBy?.displayName ?? t('assets:documents.deletedAccount')}
                     </p>
                   </div>
                   <Button
@@ -186,6 +210,18 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
                       title="Stop sharing"
                     >
                       {busyId === doc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4" />}
+                    </button>
+                  )}
+                  {isDM && !doc.shared && (
+                    <button
+                      type="button"
+                      onClick={() => setToDelete(doc)}
+                      disabled={busyId === doc.id}
+                      className="p-1.5 rounded-lg text-danger-ink hover:bg-danger/10 disabled:opacity-40"
+                      aria-label={t('assets:documents.deleteAria', { name: doc.name })}
+                      title={t('common:delete')}
+                    >
+                      {busyId === doc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                     </button>
                   )}
                 </li>
@@ -295,7 +331,7 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
             isOpen={showNew}
             onClose={() => setShowNew(false)}
             onCreated={() => void load()}
-            lockedScope="CAMPAIGN"
+            lockedScope={AssetScope.CAMPAIGN}
             campaignId={campaignId}
           />
         </>
@@ -310,6 +346,17 @@ export default function CampaignDocumentsModal({ isOpen, onClose, campaignId, is
         variant="warning"
         onConfirm={handleUnshare}
         onCancel={() => setToUnshare(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={toDelete !== null}
+        title={t('assets:documents.deleteTitle')}
+        message={t('assets:documents.deleteMessage', { name: toDelete?.name ?? '' })}
+        confirmLabel={t('common:delete')}
+        cancelLabel={t('common:cancel')}
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setToDelete(null)}
       />
     </>
   );

@@ -151,11 +151,11 @@
       "assignFailed": "Assegnazione personaggio fallita",
       "characterLabel": "Personaggio",
       "currentlyAssignedTo": "Attualmente assegnato a:",
-      "noCompatibleCampaigns": "Nessuna campagna compatibile trovata. Crea una campagna con lo stesso sistema di gioco oppure usa una campagna flessibile.",
+      "noCompatibleCampaigns": "Nessuna campagna compatibile trovata. Crea una campagna con lo stesso sistema di gioco di questo personaggio.",
       "unassignedOption": "Non assegnato",
       "unassignedDesc": "Rimuovi il personaggio da qualsiasi campagna",
       "note": "Nota:",
-      "compatibilityNote": "Vengono mostrate solo le campagne compatibili con {{gameSystem}} o le campagne flessibili.",
+      "compatibilityNote": "Vengono mostrate solo le campagne che usano {{gameSystem}}.",
       "assigning": "Assegnazione in corso…",
       "unassign": "Rimuovi Assegnazione"
     },
@@ -522,7 +522,8 @@
         "gp": "mo",
         "sp": "ma",
         "cp": "mr"
-      }
+      },
+      "addSpell": "Aggiungi incantesimo"
     },
     "coc7e": {
       "sanity": {
@@ -786,17 +787,50 @@
       "textContentPlaceholder": "Inserisci il contenuto testuale...",
       "charactersCount": "{{count}} caratteri",
       "templates": {
-        "attributes": { "name": "Attributi", "description": "Attributi in stile D&D standard" },
-        "skills": { "name": "Abilità", "description": "Elenco di abilità personalizzate" },
-        "inventory": { "name": "Inventario", "description": "Elenco di oggetti ed equipaggiamento" },
-        "spells": { "name": "Incantesimi", "description": "Elenco di incantesimi o abilità" },
-        "equipment": { "name": "Equipaggiamento", "description": "Tabella equipaggiamento con statistiche" },
-        "background": { "name": "Background", "description": "Storia e trascorsi del personaggio" },
-        "notes": { "name": "Note", "description": "Note e informazioni generali" },
-        "blankStats": { "name": "Statistiche Vuote", "description": "Sezione statistiche vuota" },
-        "blankList": { "name": "Lista Vuota", "description": "Sezione lista vuota" },
-        "blankText": { "name": "Testo Vuoto", "description": "Sezione testo vuota" },
-        "blankTable": { "name": "Tabella Vuota", "description": "Sezione tabella vuota" }
+        "attributes": {
+          "name": "Attributi",
+          "description": "Attributi in stile D&D standard"
+        },
+        "skills": {
+          "name": "Abilità",
+          "description": "Elenco di abilità personalizzate"
+        },
+        "inventory": {
+          "name": "Inventario",
+          "description": "Elenco di oggetti ed equipaggiamento"
+        },
+        "spells": {
+          "name": "Incantesimi",
+          "description": "Elenco di incantesimi o abilità"
+        },
+        "equipment": {
+          "name": "Equipaggiamento",
+          "description": "Tabella equipaggiamento con statistiche"
+        },
+        "background": {
+          "name": "Background",
+          "description": "Storia e trascorsi del personaggio"
+        },
+        "notes": {
+          "name": "Note",
+          "description": "Note e informazioni generali"
+        },
+        "blankStats": {
+          "name": "Statistiche Vuote",
+          "description": "Sezione statistiche vuota"
+        },
+        "blankList": {
+          "name": "Lista Vuota",
+          "description": "Sezione lista vuota"
+        },
+        "blankText": {
+          "name": "Testo Vuoto",
+          "description": "Sezione testo vuota"
+        },
+        "blankTable": {
+          "name": "Tabella Vuota",
+          "description": "Sezione tabella vuota"
+        }
       }
     },
     "passivePerception": "Percezione Passiva",
@@ -913,7 +947,9 @@
       "customHeading": "Colore Personalizzato",
       "pickerTitle": "Scegli un colore personalizzato",
       "hexHint": "Inserisci il codice esadecimale (es. #b91c1c)",
-      "customLabel": "Personalizzato: {{hex}}"
+      "customLabel": "Personalizzato: {{hex}}",
+      "hexAria": "Codice esadecimale del colore personalizzato",
+      "invalidHex": "Inserisci un colore come #rgb o #rrggbb"
     },
     "personalTokenNote": "Salvato come token personale",
     "colorPresets": {
@@ -945,7 +981,7 @@
   },
   "editor": {
     "validationError": "Errore di Validazione: {{message}}",
-    "saveFailed": "Salvataggio del personaggio fallito. Riprova.",
+    "saveFailed": "Salvataggio del personaggio non riuscito",
     "loadingCharacterSheet": "Caricamento scheda personaggio...",
     "errorBoundaryTitle": "Errore nel Caricamento della Scheda Personaggio",
     "errorBoundaryDefaultMessage": "Si è verificato un errore imprevisto durante il caricamento della scheda personaggio.",
@@ -966,7 +1002,12 @@
       "invalidImageType": "Seleziona un file immagine",
       "imageTooLarge": "L'immagine deve essere più piccola di {{limit}}",
       "tokenUploadFailed": "Caricamento dell'immagine del token fallito"
-    }
+    },
+    "signedOutNotSaved": "Non salvato: sei stato disconnesso. Accedi di nuovo in una nuova scheda, poi premi Salva.",
+    "staleReloaded": "Questo personaggio è stato modificato mentre lo avevi aperto, quindi le tue modifiche non sono state salvate. È stato ricaricato; rifalle sulla nuova versione.",
+    "staleReopen": "Questo personaggio è stato modificato mentre lo avevi aperto, quindi le tue modifiche non sono state salvate. La scheda è stata ricaricata; apri l'editor per rifarle sulla nuova versione.",
+    "notSavedIssues": "Non salvato. {{issues}}",
+    "saveFailedRetry": "Salvataggio del personaggio non riuscito. Riprova."
   },
   "viewer": {
     "unknownPlayer": "Giocatore Sconosciuto",

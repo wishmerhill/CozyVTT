@@ -216,7 +216,7 @@ export default function SessionControls() {
             </Button>
           )}
 
-          {/* Resume Session — PAUSED only (same session, restores saved state) */}
+          {/* Resume Session — PAUSED only (same session; the map stays as the DM left it) */}
           {isPaused && (
             <Button
               onClick={handleResume}

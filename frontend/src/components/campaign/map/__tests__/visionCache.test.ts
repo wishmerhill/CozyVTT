@@ -46,7 +46,8 @@ describe('createVisionCache', () => {
     const b = cache.compute([token('a', 1, 1)], [light], walls, viewport);
     expect(b.tokenVision[0].poly.points).toEqual(a.tokenVision[0].poly.points);
     expect(b.lightVision[0].poly.points).toEqual(a.lightVision[0].poly.points);
-    expect(b.all).toHaveLength(2);
+    expect(b.tokenSight).toHaveLength(1);
+    expect(b.lightVision).toHaveLength(1);
   });
 
   it('reuses a source polygon when nothing changed (cache hit)', () => {
@@ -90,6 +91,34 @@ describe('createVisionCache', () => {
     expect(readd.tokenVision[1]).toBe(only_b.tokenVision[0]); // 'b' stayed cached
     expect(readd.tokenVision).toHaveLength(2);
   });
+
+  // CozyVTT: sightRadius 0 means unlimited sight, so the vision polygon is the
+  // whole line of sight (the same entry, no second raycast).
+  it('a token with a sight radius of 0 sees its whole line of sight', () => {
+    const cache = createVisionCache();
+    const unlimited = { ...token('a', 1, 1), sightRadius: 0 } as Token;
+    const out = cache.compute([unlimited], [], [wall], viewport);
+    expect(out.tokenVision[0]).toBe(out.tokenSight[0]);
+    expect(out.tokenSight[0].poly.points.length).toBeGreaterThan(2);
+  });
+
+  it('changing a token\'s darkvision recomputes its vision only; its line of sight stays cached', () => {
+    const cache = createVisionCache();
+    const walls = [wall];
+    const first = cache.compute([token('a', 1, 1)], [], walls, viewport);
+    const second = cache.compute([{ ...token('a', 1, 1), sightRadius: 8 } as Token], [], walls, viewport);
+    expect(second.tokenVision[0]).not.toBe(first.tokenVision[0]);
+    expect(second.tokenSight[0]).toBe(first.tokenSight[0]);
+  });
+
+  // CozyVTT: Global Illumination makes every viewer's sight unlimited, so the
+  // radius-limited raycast is skipped and the vision is the line of sight.
+  it('under global illumination sees the whole line of sight without a second raycast', () => {
+    const cache = createVisionCache();
+    const out = cache.compute([token('a', 1, 1)], [], [wall], viewport, { globalIllumination: true });
+    expect(out.tokenVision[0]).toBe(out.tokenSight[0]);
+    expect(out.tokenSight[0].poly.points.length).toBeGreaterThan(2);
+  });
 });
 
 describe('createVisionCache — windowLight', () => {
@@ -103,8 +132,8 @@ describe('createVisionCache — windowLight', () => {
 
   it('matches the uncached computeVisionState output when a radius is given', () => {
     const cache = createVisionCache();
-    const a = computeVisionState([], [], [windowSeg], viewport, 3);
-    const b = cache.compute([], [], [windowSeg], viewport, 3);
+    const a = computeVisionState([], [], [windowSeg], viewport, { windowLightRadiusCells: 3 });
+    const b = cache.compute([], [], [windowSeg], viewport, { windowLightRadiusCells: 3 });
     expect(b.windowLight).toHaveLength(1);
     expect(b.windowLight[0].poly.points).toEqual(a.windowLight[0].poly.points);
     // Origin is the segment midpoint.
@@ -115,11 +144,11 @@ describe('createVisionCache — windowLight', () => {
   it('reuses the polygon on a cache hit and drops it once radius goes back to 0', () => {
     const cache = createVisionCache();
     const walls = [windowSeg]; // same reference across calls — no wall mutation
-    const first = cache.compute([], [], walls, viewport, 3);
-    const second = cache.compute([], [], walls, viewport, 3);
+    const first = cache.compute([], [], walls, viewport, { windowLightRadiusCells: 3 });
+    const second = cache.compute([], [], walls, viewport, { windowLightRadiusCells: 3 });
     expect(second.windowLight[0]).toBe(first.windowLight[0]);
 
-    const indoor = cache.compute([], [], walls, viewport, 0);
+    const indoor = cache.compute([], [], walls, viewport, { windowLightRadiusCells: 0 });
     expect(indoor.windowLight).toEqual([]);
   });
 
@@ -131,7 +160,7 @@ describe('createVisionCache — windowLight', () => {
       { id: 'd2', x1: 0, y1: 50, x2: 50, y2: 50, type: 'door-open' },
       windowSeg,
     ];
-    const result = cache.compute([], [], mixed, viewport, 3);
+    const result = cache.compute([], [], mixed, viewport, { windowLightRadiusCells: 3 });
     expect(result.windowLight.map((s) => `${s.cx},${s.cy}`).sort()).toEqual(['200,150', '25,50'].sort());
   });
 });

@@ -11,6 +11,7 @@ import api from '@/services/api';
 import GameSystemBadge from '@/components/common/GameSystemBadge';
 import { Button, Modal } from '@/components/ui';
 import { apiErrorMessage } from '@/utils/errors';
+import { systemsCompatible } from '@/utils/gameSystemCompatibility';
 
 // Maps the GameSystem enum to the campaign namespace's gameSystemNames keys
 // (already localized there for the campaign info panel).
@@ -96,11 +97,7 @@ export default function AssignCharacterModal({
   // Filter compatible campaigns — game systems must match exactly:
   // flexible character → only flexible (null) campaigns
   // typed character → only campaigns with the same game system
-  const compatibleCampaigns = campaigns.filter((campaign) => {
-    if (!character.gameSystem && !campaign.gameSystem) return true;  // both flexible
-    if (!character.gameSystem || !campaign.gameSystem) return false;  // one flexible, one not
-    return campaign.gameSystem === character.gameSystem;              // both typed, must match
-  });
+  const compatibleCampaigns = campaigns.filter((campaign) => systemsCompatible(character.gameSystem, campaign.gameSystem));
 
   // Check if selected campaign is compatible
   const selectedCampaign = compatibleCampaigns.find((c) => c.id === selectedCampaignId);

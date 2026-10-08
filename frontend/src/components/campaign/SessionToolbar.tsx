@@ -10,8 +10,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Map as MapIcon,
   Swords,
-  BookOpen,
-  Package,
+  Skull,
+  Stamp,
   Ghost,
   Cloud,
   SunMoon,
@@ -43,8 +43,8 @@ const TOOL_GROUPS: ToolDef[][] = [
   [
     { key: 'maps', labelKey: 'tools.mapLibrary', icon: MapIcon },
     { key: 'tokens', labelKey: 'tools.tokenManager', icon: Swords },
-    { key: 'creatures', labelKey: 'tools.creatureLibrary', icon: BookOpen },
-    { key: 'templates', labelKey: 'tools.tokenTemplates', icon: Package },
+    { key: 'creatures', labelKey: 'tools.creatureLibrary', icon: Skull },
+    { key: 'templates', labelKey: 'tools.tokenTemplates', icon: Stamp },
   ],
   [
     { key: 'spirit', labelKey: 'tools.spiritLayer', icon: Ghost },

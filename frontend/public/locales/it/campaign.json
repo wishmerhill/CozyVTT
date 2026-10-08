@@ -34,7 +34,7 @@
     "campaignDocuments": "Documenti della campagna",
     "showSessionPanel": "Mostra pannello sessione",
     "hideSessionPanel": "Nascondi pannello sessione",
-    "sessionPausedBanner": "Sessione in pausa. Il movimento dei token è disabilitato e i tiri di dado sono automaticamente segreti.",
+    "sessionPausedBanner": "Sessione in pausa. Il movimento dei token è disabilitato e i tuoi tiri di dado restano sul tuo schermo.",
     "desktopRequiredTitle": "Richiesto un Desktop",
     "desktopRequiredDesc": "La visualizzazione della campagna è ottimizzata per schermi desktop (1024px e oltre). Il supporto mobile sarà aggiunto in aggiornamenti futuri."
   },
@@ -77,7 +77,7 @@
     "summaryTitle": "Riepilogo Sessione",
     "sessionLabel": "Sessione",
     "saveGameState": "Salva stato di gioco",
-    "saveGameStateHint": "Salva posizioni dei token, mappa, atmosfera e livello spirituale per riprendere la sessione.",
+    "saveGameStateHint": "Conserva un'istantanea dei token della mappa corrente, dell'atmosfera e del livello spirituale nel registro di questa sessione. Il gioco riprende sempre dal tavolo dal vivo.",
     "notesPlaceholder": "Cosa è successo in questa sessione? Note per la prossima volta...",
     "notesHistoryHint": "Salvate con questa sessione e mostrate a tutti nella campagna sotto <strong>Sessione → Sessioni passate</strong>, così i tuoi giocatori possono rileggere cosa è successo.",
     "ending": "Terminazione in corso...",
@@ -96,7 +96,7 @@
     "endedToast": "Sessione {{number}} terminata.",
     "endedToastSaved": "Sessione {{number}} terminata. Stato salvato.",
     "pausedToast": "Sessione in pausa. Stato di gioco salvato.",
-    "playersReadOnlyHint": "I giocatori sono in modalità di sola lettura.",
+    "playersReadOnlyHint": "I giocatori non possono muovere i token e i loro tiri di dado restano sui loro schermi.",
     "inactiveHint": "Sessione terminata. Avvia una nuova sessione quando sei pronto.",
     "errors": {
       "start": "Impossibile avviare la sessione",
@@ -231,7 +231,11 @@
       "ambientPresetCustom": "Personalizzato",
       "ambientColorLabel": "Colore Tinta",
       "ambientOpacityLabel": "Oscurità",
-      "environmentAmbientHint": "Imposta l'atmosfera predefinita di questa mappa. Il DM può cambiarla rapidamente durante la sessione dalla toolbar della mappa."
+      "environmentAmbientHint": "Imposta l'atmosfera predefinita di questa mappa. Il DM può cambiarla rapidamente durante la sessione dalla toolbar della mappa.",
+      "fogHint": "Copri la mappa e rivelala a mano dal pannello Nebbia. Se disattivata, i giocatori vedono tutta la mappa (l'illuminazione dinamica si applica comunque)",
+      "globalIlluminationHint": "Tutto ciò che è in linea di vista è illuminato, quindi ogni token vede fin dove arriva la sua linea di vista. Deseleziona perché contino raggio visivo, luci e scurovisione",
+      "rememberExplored": "Ricorda le aree esplorate",
+      "rememberExploredHint": "I luoghi già visti da un giocatore restano sulla sua mappa, in grigio, finché non li rivede"
     }
   },
   "token": {
@@ -319,8 +323,24 @@
       "toggleVisibility": "Cambio visibilità token fallito",
       "moveLayer": "Spostamento token tra i livelli fallito",
       "moveToMap": "Spostamento token su un'altra mappa fallito",
-      "removeFromMap": "Rimozione token dalla mappa fallita"
-    }
+      "removeFromMap": "Rimozione token dalla mappa fallita",
+      "toggleIdentityFailed": "Impossibile cambiare l'identità del token"
+    },
+    "placeHiddenLabel": "Nascosto ai giocatori al posizionamento",
+    "placeHiddenHint": "Rivelalo più tardi con il tasto destro — utile per un mostro in agguato in una stanza, una porta segreta, un forziere con trappola.",
+    "obscuredSuffix": "(oscurato)",
+    "vision": {
+      "darkvisionLabel": "Scurovisione",
+      "squares": "(quadretti)",
+      "darkvisionAria": "Scurovisione in quadretti della griglia",
+      "darkvisionHint": "Fin dove questo token distingue le cose al buio, oltre la propria vista. 0 = nessuna, 12 = {{distance}} su questa mappa. Le cose illuminate si vedono a qualsiasi distanza.",
+      "sightHeading": "Vista"
+    },
+    "unknownCreature": "Creatura sconosciuta",
+    "revealIdentity": "Rivela identità",
+    "obscureIdentity": "Oscura identità",
+    "revealIdentityShort": "Rivela identità",
+    "obscureIdentityShort": "Oscura identità"
   },
   "chat": {
     "title": "Chat",
@@ -405,7 +425,7 @@
     "manageSavedRollsTitle": "Tiri salvati — aggiungi, modifica o elimina",
     "manageSavedRollsLabel": "Gestisci tiri salvati",
     "expressionPlaceholderExample": "es. 2d6+3, 1d20+5, 4d6kh3",
-    "pausedNotice": "Sessione in pausa — i tiri sono automaticamente segreti.",
+    "pausedNotice": "Sessione in pausa: i tuoi tiri restano sul tuo schermo.",
     "errorEmptyExpression": "L'espressione non può essere vuota",
     "errorExpressionTooLong": "Espressione troppo lunga (massimo 200 caratteri)",
     "errorInvalidCharacters": "Caratteri non validi nell'espressione",
@@ -420,7 +440,11 @@
     "rollAgainIn": "Potrai tirare di nuovo tra: {{count}} secondo",
     "rollAgainIn_other": "Potrai tirare di nuovo tra: {{count}} secondi",
     "pressEnterToRoll": "Premi Invio per tirare",
-    "secretResultHint": "Nascosto agli altri giocatori — il tuo DM può comunque vederlo"
+    "secretResultHint": "Nascosto agli altri giocatori — il tuo DM può comunque vederlo",
+    "spectatorNotice": "Stai osservando questa campagna: i dadi li tirano i giocatori.",
+    "spectatorCannotRoll": "Gli spettatori guardano i dadi; non possono tirarli.",
+    "deletedAccount": "un account eliminato",
+    "deletedAccountSubject": "Un account eliminato"
   },
   "initiative": {
     "title": "Iniziativa",
@@ -474,12 +498,30 @@
     "setVibeTo": "Imposta atmosfera su {{name}}",
     "waitingForDm": "In attesa che il DM imposti la scena...",
     "effects": {
-      "rain": { "label": "Pioggia", "description": "Gocce di pioggia che cadono" },
-      "mist": { "label": "Nebbia", "description": "Banchi di nebbia alla deriva" },
-      "leaves": { "label": "Foglie", "description": "Foglie autunnali che cadono" },
-      "sparkles": { "label": "Scintille", "description": "Scintille magiche scintillanti" },
-      "snow": { "label": "Neve", "description": "Leggera nevicata" },
-      "wind": { "label": "Vento", "description": "Raffiche di vento" }
+      "rain": {
+        "label": "Pioggia",
+        "description": "Gocce di pioggia che cadono"
+      },
+      "mist": {
+        "label": "Nebbia",
+        "description": "Banchi di nebbia alla deriva"
+      },
+      "leaves": {
+        "label": "Foglie",
+        "description": "Foglie autunnali che cadono"
+      },
+      "sparkles": {
+        "label": "Scintille",
+        "description": "Scintille magiche scintillanti"
+      },
+      "snow": {
+        "label": "Neve",
+        "description": "Leggera nevicata"
+      },
+      "wind": {
+        "label": "Vento",
+        "description": "Raffiche di vento"
+      }
     },
     "noOverlayTitle": "Nessun overlay",
     "activeEffectHint": "Attivo: {{effect}}. Clicca di nuovo per rimuoverlo.",
@@ -524,7 +566,13 @@
     "errorNamesUnique": "I nomi dei periodi devono essere univoci.",
     "errorInvalidHue": "\"{{name}}\" ha un colore non valido. Usa il formato #RRGGBB.",
     "saved": "Periodi Atmosfera salvati!",
-    "saveFailed": "Salvataggio impostazioni Atmosfera fallito"
+    "saveFailed": "Salvataggio impostazioni Atmosfera fallito",
+    "audioTrackLabel": "Traccia audio (opzionale)",
+    "audioTrackAria": "Traccia audio per {{name}}",
+    "audioLoading": "Caricamento libreria audio…",
+    "audioTrackHint": "Va in loop per tutti finché questo periodo è l'atmosfera attiva. Un periodo senza audio silenzia il tavolo quando viene scelto. Carica le tracce nella Libreria Risorse (tipo: Audio).",
+    "stopTrackReturnToVibe": "Ferma questa traccia e torna all'audio dell'atmosfera",
+    "trackerOffHint": "Il tracker dell'atmosfera è disattivato per questa campagna. Apri l'editor dei periodi con l'ingranaggio qui sopra e salva i periodi per attivarlo."
   },
   "rollPicker": {
     "rollFor": "Tira per {{name}}",
@@ -693,7 +741,7 @@
     "memberCount_one": "{{count}} membro",
     "removeMemberAria": "Rimuovi {{name}} dalla campagna",
     "deleteCampaign": "Elimina Campagna",
-    "deleteCampaignHint": "Elimina definitivamente questa campagna e tutte le mappe, i token, la cronologia chat e i record di sessione associati. I personaggi e le risorse caricate <strong>non</strong> vengono eliminati — rimangono nella tua libreria.",
+    "deleteCampaignHint": "Elimina definitivamente questa campagna e tutte le mappe, i token, la cronologia chat e i record di sessione associati. I personaggi e le risorse caricate <strong>non</strong> vengono eliminati: i personaggi restano ai loro proprietari e ogni file caricato passa nella libreria personale di chi lo ha caricato.",
     "deleteCampaignCannotUndo": "Questa azione <strong>non può essere annullata</strong>.",
     "typeToConfirm": "Digita",
     "deleting": "Eliminazione in corso…",
@@ -843,7 +891,8 @@
     },
     "light": {
       "title": "Sorgente di Luce"
-    }
+    },
+    "saveChangeFailed": "Impossibile salvare questa modifica al token"
   },
   "spiritLayer": {
     "title": "Livello Spirituale",
@@ -862,10 +911,22 @@
       "custom": "La tua tonalità per un reame unico"
     },
     "customEffects": {
-      "wispy": { "label": "Particelle", "description": "Pulviscolo che sale" },
-      "ethereal": { "label": "Scintillio", "description": "Bagliore intenso" },
-      "shadow": { "label": "Ombra", "description": "Nebbia scura" },
-      "dream": { "label": "Arcobaleno", "description": "Variazione di colore" }
+      "wispy": {
+        "label": "Particelle",
+        "description": "Pulviscolo che sale"
+      },
+      "ethereal": {
+        "label": "Scintillio",
+        "description": "Bagliore intenso"
+      },
+      "shadow": {
+        "label": "Ombra",
+        "description": "Nebbia scura"
+      },
+      "dream": {
+        "label": "Arcobaleno",
+        "description": "Variazione di colore"
+      }
     },
     "realmAccessTitle": "Accesso al Reame Spirituale",
     "realmRevealed": "Reame spirituale rivelato a tutti i giocatori",
@@ -971,10 +1032,21 @@
     "confirmHideAll": "Clicca di nuovo per confermare: nascondi l'intera mappa",
     "confirmQuestion": "Confermi?",
     "dragHint": "Trascina un riquadro sulla mappa. La selezione si aggancia ai quadrati della griglia — clicca un singolo quadrato per {{mode}} solo quello.",
-    "escHint": "Esc o trascina col destro per annullare."
+    "escHint": "Esc o trascina col destro per annullare.",
+    "enabledOnMap": "Nebbia di guerra su questa mappa",
+    "offHint": "La nebbia è disattivata. I giocatori vedono tutta la mappa (l'illuminazione dinamica si applica comunque). Ciò che avevi rivelato viene conservato per quando la riattivi.",
+    "resetExploredConfirmTitle": "Clicca di nuovo per confermare: dimentica ciò che ogni giocatore ha visto",
+    "resetExploredTitle": "Azzera le aree esplorate: i giocatori dimenticano ciò che hanno visto di questa mappa",
+    "resetExplored": "Azzera aree esplorate",
+    "confirmShort": "Confermi?",
+    "resetExploredHint": "Dimentica ciò che ogni giocatore ha visto di questa mappa. La loro vista attuale non cambia.",
+    "revealBoxAria": "Riquadro di rivelazione nebbia",
+    "hideBoxAria": "Riquadro di occultamento nebbia",
+    "revealAllAria": "Rivela l'intera mappa",
+    "hideAllAria": "Nascondi l'intera mappa"
   },
   "lighting": {
-    "title": "Illuminazione",
+    "title": "Luci",
     "enable": "Attiva Illuminazione Dinamica",
     "addLight": "Aggiungi Luce",
     "bright": "Luminosa",
@@ -994,7 +1066,7 @@
     "clearAll": "Cancella tutto ({{count}})",
     "confirmClearAll": "Conferma Cancellazione Totale",
     "pickCustomColor": "Scegli colore personalizzato",
-    "dynamicLightingOff": "L'illuminazione dinamica è disattivata. Attivala nelle Impostazioni Mappa perché le luci influenzino la visibilità dei giocatori.",
+    "dynamicLightingOff": "L'illuminazione dinamica è disattivata. Attivala in Modifica Mappa perché le luci influenzino la visibilità dei giocatori.",
     "ambientControlsTitle": "Ambiente",
     "candle": "Candela",
     "torch": "Torcia",
@@ -1014,7 +1086,9 @@
     "sceneLightingSubtitle": "Tipo di ambiente e luce ambientale della mappa corrente",
     "sceneLightingNoMap": "Carica una mappa per configurarne l'illuminazione di scena.",
     "darkvisionOpacityLabel": "Luminosità Scurovisione",
-    "previewPlayerViewLabel": "👁️ Anteprima Vista Giocatore"
+    "previewPlayerViewLabel": "👁️ Anteprima Vista Giocatore",
+    "globalIllumination": "Illuminazione globale",
+    "noLightsNoGlobalIllumination": "Nessuna luce posizionata e illuminazione globale disattivata: i giocatori vedono solo con la propria vista e scurovisione."
   },
   "tools": {
     "dmTools": "Strumenti DM",
@@ -1148,6 +1222,22 @@
     "failedToLoadMapImage": "Caricamento dell'immagine della mappa fallito",
     "checkMapImageUrl": "Controlla l'URL dell'immagine della mappa",
     "noMapLoaded": "Nessuna mappa caricata",
-    "uploadMapHint": "Carica una mappa per iniziare"
+    "uploadMapHint": "Carica una mappa per iniziare",
+    "preview": {
+      "selectAria": "Giocatore o token di cui vedere la vista",
+      "nothing": "Niente da visualizzare",
+      "players": "Giocatori",
+      "tokens": "Token",
+      "allPlayerTokens": "Tutti i token dei giocatori"
+    },
+    "noPicture": {
+      "title": "Questa mappa non ha un'immagine.",
+      "dmHint": "Sceglila in Modifica Mappa; muri, token e nebbia vengono mantenuti.",
+      "playerHint": "Il DM deve sceglierne una prima che la mappa possa essere mostrata."
+    },
+    "duplicateTokenFailed": "Impossibile duplicare il token",
+    "savedAsTemplate": "{{name}} salvato come modello",
+    "saveAsTemplateFailed": "Impossibile salvare il token come modello",
+    "moveTokenToMapFailed": "Impossibile spostare il token su quella mappa"
   }
 }

@@ -203,5 +203,14 @@
     "daysAgo": "{{days}} giorni fa",
     "today": "Oggi",
     "yesterday": "Ieri"
+  },
+  "continue": "Continua",
+  "signedOut": {
+    "title": "Sei stato disconnesso.",
+    "body": "Le tue modifiche sono ancora qui, ma non possono essere salvate finché non accedi di nuovo. <signIn>Accedi in una nuova scheda</signIn>, poi torna qui e premi Salva."
+  },
+  "connection": {
+    "lostRetry": "Connessione persa. Clicca Riprova per tentare di nuovo.",
+    "failedToConnect": "Connessione alla campagna non riuscita"
   }
 }

@@ -78,8 +78,8 @@
     "orSendLink": "Or send a reset link via email:",
     "deleteTitle": "Delete",
     "deleteDesc": "This action is permanent. Type the email address to confirm.",
-    "deleteAssetWarning_one": "This user has <strong>{{count}}</strong> personal asset that will be deleted with the account. To preserve it, promote it to Global scope from the Assets tab.",
-    "deleteAssetWarning_other": "This user has <strong>{{count}}</strong> personal assets that will be deleted with the account. To preserve them, promote them to Global scope from the Assets tab.",
+    "deleteAssetWarning_one": "This user has <strong>{{count}}</strong> personal asset. It stays after the account is deleted, owned by no one, and only admins can see it then. To keep it usable by others, promote it to Global scope from the <assetsTab>Assets tab</assetsTab> first.",
+    "deleteAssetWarning_other": "This user has <strong>{{count}}</strong> personal assets. They stay after the account is deleted, owned by no one, and only admins can see them then. To keep them usable by others, promote them to Global scope from the <assetsTab>Assets tab</assetsTab> first.",
     "cannotChangeOwnRole": "You can't change your own role",
     "cannotDeleteOwn": "You can't delete your own account",
     "cannotResetOwnPwd": "You can't reset your own password here",
@@ -166,7 +166,7 @@
     "smtpTestFailed": "Test failed",
     "uploadLimitsSection": "Upload Limits",
     "uploadLimitsReadOnly": "Read-only — set via environment variables",
-    "uploadLimitsHint": "Your reverse proxy must allow request bodies of at least {{size}} MB, otherwise larger uploads will fail with HTTP 413.",
+    "uploadLimitsHint": "Your reverse proxy must allow request bodies of at least <strong>{{size}} MB</strong>, or larger uploads fail with HTTP 413 before reaching the API. For the bundled Nginx, set <code>NGINX_MAX_BODY_SIZE={{size}}M</code> in your <code>.env</code> and apply it with <code>docker compose up -d</code>; <code>docker compose restart</code> keeps the old value. Cloudflare-proxied setups (including Tunnels) also cap request bodies at 100 MB on Free/Pro plans.",
     "sessionTimeoutsSection": "Session Timeouts",
     "sessionTimeoutsReadOnly": "Read-only — set via environment variables",
     "sessionTimeoutLabel": "Session timeout",
@@ -208,9 +208,9 @@
     "created": "Created",
     "download": "Download",
     "restoreSection": "Restore from Backup",
-    "restoreWarning": "Restoring will <strong>permanently overwrite</strong> the current database and all uploaded files. This action is irreversible. Make sure you have a recent backup before proceeding.",
+    "restoreWarning": "Restoring <strong>replaces the current database</strong> with the backup's and copies the backup's uploaded files over yours. A backup of the database as it is now is saved to the backup list first, so the database can be put back if this turns out to be the wrong file. <strong>Restore only backups made by this dashboard or the backup script, on an instance you trust:</strong> the database carries out the file's instructions with full rights.",
     "restoreSuccess": "Restore complete!",
-    "restoreSuccessDesc": "The database and files have been restored. Your current session is no longer valid.",
+    "restoreSuccessDesc": "The database and files have been restored. The database as it was before is saved as <mono>{{file}}</mono> in the backup list, in case this was the wrong file. Your current session is no longer valid.",
     "goToLogin": "Go to Login",
     "selectFile": "Select backup file (.zip)",
     "changeFile": "Change file",
@@ -225,7 +225,8 @@
     "delete": "Delete Backup",
     "createSuccess": "Backup created successfully",
     "restoreConfirm": "Restore this backup? Current data will be overwritten.",
-    "deleteConfirm": "Delete this backup?"
+    "deleteConfirm": "Delete this backup?",
+    "loadFailed": "Failed to load backups"
   },
   "activity": {
     "title": "Platform Activity",
@@ -279,7 +280,7 @@
   },
   "restore": {
     "confirmTitle": "Restore Backup",
-    "confirmMessage": "WARNING: This will permanently overwrite the entire database and all uploaded files with the contents of the backup. This action is irreversible. Are you sure you want to continue?",
+    "confirmMessage": "This replaces the whole database with the backup's and copies the backup's uploaded files over yours, and it signs everyone out, you included. A backup of the database as it is now is saved to the backup list first, so it can be put back. Continue?",
     "confirmLabel": "Restore Backup"
   },
   "logs": {
@@ -327,5 +328,17 @@
     "expired": "expired",
     "inMinutes": "in {{count}}m",
     "inHoursMinutes": "in {{hours}}h {{minutes}}m"
+  },
+  "deletionBlockers": {
+    "intro": "Hand each campaign to another member as DM, or delete it. The campaign then belongs to its new DM.",
+    "newDmAria": "New DM for {{name}}",
+    "transferFailed": "Failed to hand over the campaign",
+    "makeDm": "Make DM",
+    "noMembers": "No other members, so it can only be deleted.",
+    "deleteWarning": "Its maps, tokens, chat and rolls go with it.",
+    "deleteFailed": "Failed to delete the campaign",
+    "deleteForGood": "Delete {{name}} for good",
+    "keep": "Keep it",
+    "deleteCampaign": "Delete campaign"
   }
 }

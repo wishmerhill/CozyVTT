@@ -78,8 +78,8 @@
     "orSendLink": "Oppure invia un link di reset via email:",
     "deleteTitle": "Elimina",
     "deleteDesc": "Questa azione è permanente. Digita l'indirizzo email per confermare.",
-    "deleteAssetWarning_one": "Questo utente ha <strong>{{count}}</strong> risorsa personale che verrà eliminata con l'account. Per preservarle, promuovile a scope Global dalla scheda Risorse.",
-    "deleteAssetWarning_other": "Questo utente ha <strong>{{count}}</strong> risorse personali che verranno eliminate con l'account. Per preservarle, promuovile a scope Global dalla scheda Risorse.",
+    "deleteAssetWarning_one": "Questo utente ha <strong>{{count}}</strong> risorsa personale. Resta dopo l'eliminazione dell'account, senza proprietario, e da quel momento solo gli amministratori possono vederla. Per mantenerla utilizzabile da altri, promuovila prima a scope Global dalla <assetsTab>scheda Risorse</assetsTab>.",
+    "deleteAssetWarning_other": "Questo utente ha <strong>{{count}}</strong> risorse personali. Restano dopo l'eliminazione dell'account, senza proprietario, e da quel momento solo gli amministratori possono vederle. Per mantenerle utilizzabili da altri, promuovile prima a scope Global dalla <assetsTab>scheda Risorse</assetsTab>.",
     "cannotChangeOwnRole": "Non puoi modificare il tuo ruolo",
     "cannotDeleteOwn": "Non puoi eliminare il tuo account",
     "cannotResetOwnPwd": "Non puoi resettare la tua password qui",
@@ -166,7 +166,7 @@
     "smtpTestFailed": "Test fallito",
     "uploadLimitsSection": "Limiti di Upload",
     "uploadLimitsReadOnly": "Sola lettura — impostati tramite variabili d'ambiente",
-    "uploadLimitsHint": "Il tuo reverse proxy deve permettere corpi richiesta di almeno {{size}} MB, altrimenti upload superiori falliscono con HTTP 413.",
+    "uploadLimitsHint": "Il tuo reverse proxy deve permettere corpi richiesta di almeno <strong>{{size}} MB</strong>, altrimenti gli upload più grandi falliscono con HTTP 413 prima di raggiungere l'API. Per l'Nginx incluso, imposta <code>NGINX_MAX_BODY_SIZE={{size}}M</code> nel tuo <code>.env</code> e applicalo con <code>docker compose up -d</code>; <code>docker compose restart</code> mantiene il valore precedente. Le configurazioni dietro proxy Cloudflare (Tunnel inclusi) limitano inoltre i corpi richiesta a 100 MB sui piani Free/Pro.",
     "sessionTimeoutsSection": "Timeout Sessione",
     "sessionTimeoutsReadOnly": "Sola lettura — impostati tramite variabili d'ambiente",
     "sessionTimeoutLabel": "Timeout sessione",
@@ -208,9 +208,9 @@
     "created": "Creato",
     "download": "Scarica",
     "restoreSection": "Ripristina da Backup",
-    "restoreWarning": "Il ripristino <strong>sovrascriverà permanentemente</strong> il database corrente e tutti i file caricati. Questa operazione è irreversibile. Assicurati di avere un backup recente prima di procedere.",
+    "restoreWarning": "Il ripristino <strong>sostituisce il database corrente</strong> con quello del backup e copia i file caricati del backup sopra i tuoi. Prima viene salvato nell'elenco dei backup un backup del database com'è ora, così da poterlo rimettere se il file si rivela sbagliato. <strong>Ripristina solo backup creati da questa dashboard o dallo script di backup, su un'istanza di cui ti fidi:</strong> il database esegue le istruzioni del file con pieni diritti.",
     "restoreSuccess": "Ripristino completato!",
-    "restoreSuccessDesc": "Il database e i file sono stati ripristinati. La sessione corrente non è più valida.",
+    "restoreSuccessDesc": "Il database e i file sono stati ripristinati. Il database com'era prima è salvato come <mono>{{file}}</mono> nell'elenco dei backup, nel caso fosse il file sbagliato. La sessione corrente non è più valida.",
     "goToLogin": "Vai al Login",
     "selectFile": "Seleziona file backup (.zip)",
     "changeFile": "Cambia file",
@@ -225,7 +225,8 @@
     "delete": "Elimina Backup",
     "createSuccess": "Backup creato con successo",
     "restoreConfirm": "Ripristinare questo backup? I dati correnti verranno sovrascritti.",
-    "deleteConfirm": "Eliminare questo backup?"
+    "deleteConfirm": "Eliminare questo backup?",
+    "loadFailed": "Caricamento dei backup non riuscito"
   },
   "activity": {
     "title": "Attività della Piattaforma",
@@ -279,7 +280,7 @@
   },
   "restore": {
     "confirmTitle": "Ripristina Backup",
-    "confirmMessage": "ATTENZIONE: Questa operazione sovrascriverà permanentemente l'intero database e tutti i file caricati con il contenuto del backup. Operazione irreversibile. Sei sicuro di voler continuare?",
+    "confirmMessage": "Questa operazione sostituisce l'intero database con quello del backup, copia i file caricati del backup sopra i tuoi e disconnette tutti, te compreso. Prima viene salvato nell'elenco dei backup un backup del database com'è ora, così da poterlo rimettere. Continuare?",
     "confirmLabel": "Ripristina Backup"
   },
   "logs": {
@@ -327,5 +328,17 @@
     "expired": "scaduto",
     "inMinutes": "tra {{count}}m",
     "inHoursMinutes": "tra {{hours}}h {{minutes}}m"
+  },
+  "deletionBlockers": {
+    "intro": "Affida ogni campagna a un altro membro come DM, oppure eliminala. La campagna appartiene poi al nuovo DM.",
+    "newDmAria": "Nuovo DM per {{name}}",
+    "transferFailed": "Impossibile cedere la campagna",
+    "makeDm": "Nomina DM",
+    "noMembers": "Nessun altro membro, quindi può solo essere eliminata.",
+    "deleteWarning": "Le sue mappe, i token, la chat e i tiri vengono eliminati con lei.",
+    "deleteFailed": "Impossibile eliminare la campagna",
+    "deleteForGood": "Elimina {{name}} definitivamente",
+    "keep": "Mantienila",
+    "deleteCampaign": "Elimina campagna"
   }
 }
