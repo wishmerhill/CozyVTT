@@ -30,13 +30,7 @@ function toToken(t: ScenarioToken): Token {
     id: t.id, name: t.id, imageUrl: '', position: { x: t.x, y: t.y },
     size: t.size ?? { width: 1, height: 1 }, layer: 'token', visible: true,
     controlledBy: t.controlledBy ?? null, rotation: 0, conditions: [], metadata: {},
-    // The fixture is written in upstream's model, where sightRadius is
-    // darkvision and there is no unaided sight beyond a token's own square.
-    // CozyVTT keeps sightRadius as unaided sight (0 = unlimited) beside
-    // darkvisionRadius, so the same viewer is a near-zero sight radius plus
-    // the fixture's radius as darkvision.
-    sightRadius: 0.01,
-    darkvisionRadius: t.sightRadius ?? 0,
+    sightRadius: t.sightRadius ?? 0,
   } as unknown as Token;
 }
 

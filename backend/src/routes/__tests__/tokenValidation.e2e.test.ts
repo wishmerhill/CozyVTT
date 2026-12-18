@@ -127,12 +127,10 @@ describe('map token validation', () => {
       expect(res.body.token.sightRadius).toBe(12);
     });
 
-    // CozyVTT: sightRadius is the token's unaided sight; left unset, the
-    // client applies its default of 3 squares (0 would mean unlimited).
-    it('leaves it unset when omitted', async () => {
+    it('defaults to 0 (none) when omitted', async () => {
       const res = await place({});
       expect(res.status).toBe(201);
-      expect(res.body.token.sightRadius).toBeUndefined();
+      expect(res.body.token.sightRadius).toBe(0);
     });
 
     it.each([['negative', -1], ['not a number', 'far'], ['over the cap', 201]])('rejects a radius that is %s', async (_label, sightRadius) => {
@@ -141,18 +139,13 @@ describe('map token validation', () => {
       expect(res.body.message).toMatch(/sightRadius/);
     });
 
-    // CozyVTT: the player controlling a token may tune its sight, darkvision
-    // and carried light (PcTokenEditor); size and obscured stay DM-only.
-    it('lets the DM and the controlling player change it, but not the size', async () => {
+    it('lets the DM change it, and refuses a player', async () => {
       const created = await place({ controlledBy: playerId, sightRadius: 0 });
       expect(created.status).toBe(201);
       const tokenId = created.body.token.id;
 
-      const byPlayer = await player.put(`/api/campaigns/${campaignId}/maps/${mapId}/tokens/${tokenId}`).send({ sightRadius: 6, darkvisionRadius: 12 });
-      expect(byPlayer.status).toBe(200);
-
-      const sizeByPlayer = await player.put(`/api/campaigns/${campaignId}/maps/${mapId}/tokens/${tokenId}`).send({ size: { width: 3, height: 3 } });
-      expect(sizeByPlayer.status).toBe(403);
+      const byPlayer = await player.put(`/api/campaigns/${campaignId}/maps/${mapId}/tokens/${tokenId}`).send({ sightRadius: 12 });
+      expect(byPlayer.status).toBe(403);
 
       const byDm = await dm.put(`/api/campaigns/${campaignId}/maps/${mapId}/tokens/${tokenId}`).send({ sightRadius: 12 });
       expect(byDm.status).toBe(200);

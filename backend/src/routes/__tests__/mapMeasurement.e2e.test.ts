@@ -1,10 +1,9 @@
 /**
- * Map measurement + ambient lighting settings — End-to-End Tests
+ * Map measurement settings — End-to-End Tests
  *
- * Regression coverage for a bug where distanceUnit/distancePerSquare and
- * environmentType/ambientLightPreset/ambientColor/ambientOpacity appeared to
- * reset to defaults after saving: EditMapModal reopened showing Imperial /
- * Indoor / Pitch Black no matter what had been picked.
+ * Regression coverage for a bug where distanceUnit/distancePerSquare appeared
+ * to reset to defaults after saving: EditMapModal reopened showing Imperial
+ * no matter what had been picked.
  *
  * The route code itself (create/update handlers, Prisma writes, the list/get
  * selects) was correct — the actual cause was environmental: the running
@@ -30,7 +29,7 @@ import {
 
 const app = createTestApp();
 
-describe('map measurement + ambient lighting settings', () => {
+describe('map measurement settings', () => {
   let dmId: string;
   let campaignId: string;
   let assetId: string;
@@ -40,10 +39,10 @@ describe('map measurement + ambient lighting settings', () => {
 
   beforeAll(async () => {
     const stamp = Date.now();
-    const dmEmail = `map_ambient_dm_${stamp}@test.invalid`;
+    const dmEmail = `map_measure_dm_${stamp}@test.invalid`;
 
     dmId = (await createTestUser({ email: dmEmail, isApproved: true })).id;
-    campaignId = (await createTestCampaign(dmId, { name: `Ambient Map Test ${stamp}` })).id;
+    campaignId = (await createTestCampaign(dmId, { name: `Measurement Map Test ${stamp}` })).id;
 
     await prisma.campaignMembership.create({
       data: { campaignId, userId: dmId, role: 'DM', characterIds: [] },
@@ -78,7 +77,7 @@ describe('map measurement + ambient lighting settings', () => {
     await prisma.$disconnect();
   });
 
-  it('persists non-default measurement and ambient settings through create, and returns them on GET', async () => {
+  it('persists non-default measurement settings through create, and returns them on GET', async () => {
     const created = await dm.post(mapsUrl()).send({
       name: 'Outdoor Day Map',
       imageUrl: assetId,
@@ -86,19 +85,11 @@ describe('map measurement + ambient lighting settings', () => {
       height: 20,
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'day',
-      ambientColor: '#ffcc00',
-      ambientOpacity: 0.4,
     });
     expect(created.status).toBe(201);
     expect(created.body.map).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'day',
-      ambientColor: '#ffcc00',
-      ambientOpacity: 0.4,
     });
     const mapId = created.body.map.id;
 
@@ -108,10 +99,6 @@ describe('map measurement + ambient lighting settings', () => {
     expect(row).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'day',
-      ambientColor: '#ffcc00',
-      ambientOpacity: 0.4,
     });
 
     // Reopening the map (what EditMapModal does) must see the same values,
@@ -121,10 +108,6 @@ describe('map measurement + ambient lighting settings', () => {
     expect(fetched.body.map).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'day',
-      ambientColor: '#ffcc00',
-      ambientOpacity: 0.4,
     });
   });
 
@@ -139,10 +122,6 @@ describe('map measurement + ambient lighting settings', () => {
     expect(created.body.map).toMatchObject({
       distanceUnit: 'ft',
       distancePerSquare: 5,
-      environmentType: 'indoor',
-      ambientLightPreset: 'pitch_black',
-      ambientColor: null,
-      ambientOpacity: 1,
     });
   });
 
@@ -154,8 +133,6 @@ describe('map measurement + ambient lighting settings', () => {
       height: 15,
       distanceUnit: 'ft',
       distancePerSquare: 5,
-      environmentType: 'indoor',
-      ambientLightPreset: 'pitch_black',
     });
     expect(created.status).toBe(201);
     const mapId = created.body.map.id;
@@ -163,29 +140,17 @@ describe('map measurement + ambient lighting settings', () => {
     const updated = await dm.put(`${mapsUrl()}/${mapId}`).send({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'night',
-      ambientColor: '#1a1a2e',
-      ambientOpacity: 0.7,
     });
     expect(updated.status).toBe(200);
     expect(updated.body.map).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'night',
-      ambientColor: '#1a1a2e',
-      ambientOpacity: 0.7,
     });
 
     const row = await prisma.map.findUnique({ where: { id: mapId } });
     expect(row).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'night',
-      ambientColor: '#1a1a2e',
-      ambientOpacity: 0.7,
     });
 
     const fetched = await dm.get(`${mapsUrl()}/${mapId}`);
@@ -193,27 +158,23 @@ describe('map measurement + ambient lighting settings', () => {
     expect(fetched.body.map).toMatchObject({
       distanceUnit: 'm',
       distancePerSquare: 1.5,
-      environmentType: 'outdoor',
-      ambientLightPreset: 'night',
-      ambientColor: '#1a1a2e',
-      ambientOpacity: 0.7,
     });
   });
 
-  it('rejects an invalid environmentType and leaves the stored map untouched', async () => {
+  it('rejects an invalid distanceUnit and leaves the stored map untouched', async () => {
     const created = await dm.post(mapsUrl()).send({
       name: 'Guarded Map',
       imageUrl: assetId,
       width: 10,
       height: 10,
-      environmentType: 'outdoor',
+      distanceUnit: 'm',
     });
     const mapId = created.body.map.id;
 
-    const res = await dm.put(`${mapsUrl()}/${mapId}`).send({ environmentType: 'space' });
+    const res = await dm.put(`${mapsUrl()}/${mapId}`).send({ distanceUnit: 'yards' });
     expect(res.status).toBe(400);
 
     const row = await prisma.map.findUnique({ where: { id: mapId } });
-    expect(row?.environmentType).toBe('outdoor');
+    expect(row?.distanceUnit).toBe('m');
   });
 });

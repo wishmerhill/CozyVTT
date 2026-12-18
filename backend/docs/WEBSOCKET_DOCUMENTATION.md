@@ -1078,7 +1078,6 @@ _Who may send it is read from the shared permission predicates each handler call
 | `lights:replaced` | `lights.ts` |
 | `map.changed` | `shared.ts` |
 | `map.pinged` | `pings.ts` |
-| `map:ambient:updated` | `maps.ts` |
 | `map:settings:updated` | `maps.ts` |
 | `pong` | `events.ts` |
 | `presence.state` | `events.ts` |

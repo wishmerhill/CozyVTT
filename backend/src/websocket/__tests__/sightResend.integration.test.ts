@@ -25,7 +25,7 @@ let campaignId: string;
 
 const token = (id: string, x: number, y: number, controlledBy: string | null) => ({
   id, name: id, imageUrl: '', position: { x, y }, size: { width: 1, height: 1 }, layer: 'token', visible: true,
-  controlledBy, rotation: 0, conditions: [], metadata: {}, type: controlledBy ? 'player' : 'npc', sightRadius: 1, // CozyVTT: 0 would be unlimited sight
+  controlledBy, rotation: 0, conditions: [], metadata: {}, type: controlledBy ? 'player' : 'npc', sightRadius: 0,
 });
 
 /** Resolves with the next map.changed the socket gets whose tokens pass `test`. */

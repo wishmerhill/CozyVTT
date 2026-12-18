@@ -45,9 +45,7 @@ import TokenManager from '@/components/campaign/TokenManager';
 import SpiritLayerControls from '@/components/campaign/SpiritLayerControls';
 import AtmospherePanel from '@/components/campaign/AtmospherePanel';
 import AtmospherePlayer from '@/components/campaign/AtmospherePlayer';
-import SceneLightingPanel from '@/components/campaign/SceneLightingPanel';
 import NpcQuickEditor from '@/components/campaign/NpcQuickEditor';
-import PcTokenEditor from '@/components/campaign/PcTokenEditor';
 import CreatureLibrary from '@/components/campaign/CreatureLibrary';
 import TokenTemplateLibrary from '@/components/campaign/TokenTemplateLibrary';
 import TokenRoster from '@/components/campaign/TokenRoster';
@@ -56,7 +54,7 @@ import CampaignDocumentsModal from '@/components/documents/CampaignDocumentsModa
 import SessionSidebar from '@/components/campaign/SessionSidebar';
 import SessionToolbar, { type SessionToolKey } from '@/components/campaign/SessionToolbar';
 import ConnectionStatus from '@/components/ConnectionStatus';
-import { CampaignStatus, TokenType } from '@/types';
+import { CampaignStatus } from '@/types';
 import type { Token } from '@/types';
 import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
@@ -123,26 +121,11 @@ function CampaignPageContent() {
   const [isTokenManagerOpen, setIsTokenManagerOpen] = useState(false);
   const [isSpiritLayerOpen, setIsSpiritLayerOpen] = useState(false);
   const [isAtmospherePanelOpen, setIsAtmospherePanelOpen] = useState(false);
-  const [isSceneLightingPanelOpen, setIsSceneLightingPanelOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
   const [isCreatureLibraryOpen, setIsCreatureLibraryOpen] = useState(false);
   const [isTokenTemplateLibraryOpen, setIsTokenTemplateLibraryOpen] = useState(false);
   const [quickEditToken, setQuickEditToken] = useState<Token | null>(null);
-  const [quickEditPcToken, setQuickEditPcToken] = useState<Token | null>(null);
-
-  // Edit Token entry point shared by TokenRoster and MapCanvas: NPC/Object
-  // tokens open the DM-only NpcQuickEditor, PC tokens open PcTokenEditor
-  // (whose availability to the current user is gated at the call site —
-  // DM always, the controlling player for their own token).
-  const handleEditToken = (token: Token) => {
-    const effectiveType = token.type ?? (token.characterId ? TokenType.PLAYER : TokenType.NPC);
-    if (effectiveType === TokenType.PLAYER) {
-      setQuickEditPcToken(token);
-    } else if (effectiveType === TokenType.NPC || effectiveType === TokenType.OBJECT) {
-      setQuickEditToken(token);
-    }
-  };
 
   // Resizable panel layout — persisted to localStorage so each user's
   // column sizes survive reloads.
@@ -182,7 +165,6 @@ function CampaignPageContent() {
     templates: () => setIsTokenTemplateLibraryOpen(true),
     spirit: () => setIsSpiritLayerOpen(true),
     atmosphere: () => setIsAtmospherePanelOpen(true),
-    sceneLighting: () => setIsSceneLightingPanelOpen(true),
     settings: () => setIsSettingsOpen(true),
   };
 
@@ -340,7 +322,6 @@ function CampaignPageContent() {
                   templates: isTokenTemplateLibraryOpen,
                   spirit: isSpiritLayerOpen,
                   atmosphere: isAtmospherePanelOpen,
-                  sceneLighting: isSceneLightingPanelOpen,
                   settings: isSettingsOpen,
                 }}
                 onOpen={(key) => sessionPanelOpeners[key]()}
@@ -441,9 +422,7 @@ function CampaignPageContent() {
               <CampaignRoster />
               {/* Token Roster — DM only */}
               {userRole === 'DM' && (
-                <TokenRoster
-                  onEditToken={handleEditToken}
-                />
+                <TokenRoster onEditToken={setQuickEditToken} />
               )}
             </aside>
           </Panel>
@@ -460,9 +439,7 @@ function CampaignPageContent() {
                   </div>
                 }
               >
-                <MapCanvas
-                  onEditToken={handleEditToken}
-                />
+                <MapCanvas onEditToken={setQuickEditToken} />
               </Suspense>
             </section>
           </Panel>
@@ -516,14 +493,6 @@ function CampaignPageContent() {
         />
       )}
 
-      {/* Scene Lighting Panel slide-over (DM only) */}
-      {userRole === 'DM' && (
-        <SceneLightingPanel
-          isOpen={isSceneLightingPanelOpen}
-          onClose={() => setIsSceneLightingPanelOpen(false)}
-        />
-      )}
-
       {/* Creature Library slide-over (DM only) */}
       {userRole === 'DM' && (
         <CreatureLibrary
@@ -549,23 +518,6 @@ function CampaignPageContent() {
           onClose={() => setQuickEditToken(null)}
           onTokenUpdate={(updated) => {
             setQuickEditToken(updated);
-            useGameStore.getState().replaceToken(updated);
-          }}
-        />
-      )}
-
-      {/* PC Token Editor — DM or the player who controls this token
-          (access is gated at the trigger: TokenRoster is DM-only already;
-          MapCanvas's context menu only offers Edit Token for a PC token to
-          the DM or its controller) */}
-      {quickEditPcToken && campaign && currentMap && (
-        <PcTokenEditor
-          token={quickEditPcToken}
-          campaignId={campaign.id}
-          mapId={currentMap.id}
-          onClose={() => setQuickEditPcToken(null)}
-          onTokenUpdate={(updated) => {
-            setQuickEditPcToken(updated);
             useGameStore.getState().replaceToken(updated);
           }}
         />

@@ -86,7 +86,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
   const [tokenNotes, setTokenNotes] = useState('');
   const [showHpBar, setShowHpBar] = useState(true);
   const [initiative, setInitiative] = useState<string>('');
-  const [darkvisionRadius, setDarkvisionRadius] = useState(0);
+  const [sightRadius, setSightRadius] = useState(0);
   // Placing a token already hidden. Offered for the tokens that are secrets
   // (see utils/tokenControls.ts). An object defaults to hidden, which is what
   // a secret door or a trapped chest wants; a creature defaults to visible, so
@@ -200,7 +200,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
           showHpBar: false,
           notes: '',
           initiative: null,
-          darkvisionRadius,
+          sightRadius,
         };
       } else if (tokenType === TokenType.NPC) {
         const hpValue = hpMax > 0 ? { current: hpMax, max: hpMax, temp: 0 } : null;
@@ -214,7 +214,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
           showHpBar: hpMax > 0 ? showHpBar : false,
           notes: tokenNotes.trim(),
           initiative: initiative !== '' ? parseInt(initiative, 10) : null,
-          darkvisionRadius,
+          sightRadius,
         };
       } else {
         // Object
@@ -247,7 +247,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
       setTokenNotes('');
       setShowHpBar(true);
       setInitiative('');
-      setDarkvisionRadius(0);
+      setSightRadius(0);
       setPlaceHidden(tokenType === TokenType.OBJECT);
     } catch {
       // TODO(ui): a refusal is reported only as this fixed sentence, without
@@ -257,7 +257,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
     } finally {
       setIsAdding(false);
     }
-  }, [campaign, currentMap, selectedAsset, tokenName, tokenSize, tokenLayer, assignTo, tokenType, displayMode, disposition, hpMax, tokenNotes, showHpBar, initiative, darkvisionRadius, placeHidden, socket]);
+  }, [campaign, currentMap, selectedAsset, tokenName, tokenSize, tokenLayer, assignTo, tokenType, displayMode, disposition, hpMax, tokenNotes, showHpBar, initiative, sightRadius, placeHidden, socket]);
 
   // ============================================
   // Token List Actions
@@ -721,7 +721,7 @@ export default function TokenManager({ isOpen, onClose }: TokenManagerProps) {
 
                 {/* Darkvision (NPC and Player only; objects do not see) */}
                 {tokenType !== TokenType.OBJECT && (
-                  <TokenVisionField value={darkvisionRadius} onChange={setDarkvisionRadius} distancePerSquare={currentMap?.distancePerSquare ?? currentMap?.feetPerSquare ?? 5}
+                  <TokenVisionField value={sightRadius} onChange={setSightRadius} distancePerSquare={currentMap?.distancePerSquare ?? currentMap?.feetPerSquare ?? 5}
                   distanceUnit={currentMap?.distanceUnit ?? 'ft'} />
                 )}
 

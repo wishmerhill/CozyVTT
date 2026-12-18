@@ -2,7 +2,7 @@
 // TokenRoster
 // DM-only compact list of tokens on the current map
 // Grouped by type (Player / NPC / Object)
-// Actions: Edit, Duplicate, Remove
+// Actions: Edit (NPC/Object), Duplicate, Remove
 // ============================================
 
 import { useState, useCallback } from 'react';
@@ -164,7 +164,7 @@ function TokenRow({ token, campaignId, mapId, onEditToken }: TokenRowProps) {
 
       {/* Actions — shown on hover */}
       <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-        {/* Edit — NPC/Object opens NpcQuickEditor, PC opens PcTokenEditor */}
+        {/* Edit — every token type */}
         {onEditToken && (
           <button
             onClick={() => onEditToken(token)}

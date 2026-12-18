@@ -30,7 +30,6 @@ import { TokenLayer, TokenType } from '@/types';
 import type { WallSegment, FogState, WallType, LightSource } from '@/types/walls';
 import { isDoorType, isSecretDoorType } from '@/types/walls';
 import { douglasPeucker, edgeSnapPoints } from '@/utils/geometry';
-import { gridYToCentrePx } from './map/coords';
 import {
   drawMapImage,
   drawSpiritLayer,
@@ -97,9 +96,7 @@ import AtmosphereOverlay from '@/components/campaign/AtmosphereOverlay';
 import DmFogControls, { type FogToolMode } from '@/components/campaign/DmFogControls';
 import DmWallControls, { type WallToolMode } from '@/components/campaign/DmWallControls';
 import DmLightControls, { type LightToolMode, type LightPlacementDefaults } from '@/components/campaign/DmLightControls';
-import DmAmbientControls from '@/components/campaign/DmAmbientControls';
 import DmToolPanelContainer from '@/components/campaign/DmToolPanelContainer';
-import { AMBIENT_PRESET_DEFAULTS, DEFAULT_WINDOW_LIGHT_RADIUS_CELLS, DEFAULT_DARKVISION_OPACITY, type EnvironmentType, type AmbientLightPreset } from '@/types/ambientLighting';
 import { useWallHistory } from '@/hooks/useWallHistory';
 import Toast, { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
@@ -138,7 +135,7 @@ interface MapCanvasProps {
 
 export default function MapCanvas({ onEditToken }: MapCanvasProps) {
   const { t } = useTranslation('campaign');
-  const { currentMap, setCurrentMap, userRole, campaign, updateCampaignSpiritLayer, dmViewBothPlanes, dmPreviewPlayerView, setDmPreviewPlayerView, playerSpiritVisible, setPlayerSpiritVisible, activeVibeEffect, updateVibe, activeAtmosphereEffect, characterHpCache } = useCampaign();
+  const { currentMap, setCurrentMap, userRole, campaign, updateCampaignSpiritLayer, dmViewBothPlanes, playerSpiritVisible, setPlayerSpiritVisible, activeVibeEffect, updateVibe, activeAtmosphereEffect, characterHpCache } = useCampaign();
   // Live token state comes from the game store, not the campaign context —
   // socket handlers write there directly (outside React), and this
   // subscription is what re-renders the canvas per token change.
@@ -311,9 +308,8 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
   const wallBrushPointsRef = useRef<Array<{ x: number; y: number }>>([]);
   const [nearEndpoint, setNearEndpoint] = useState(false);
   const { toast, showToast, hideToast } = useToast();
-  // dmPreviewPlayerView/setDmPreviewPlayerView come from CampaignContext (see
-  // useCampaign() above) — shared with SceneLightingPanel/DmAmbientControls
-  // so the DM can flip the same toggle from either place.
+  /** DM "Preview player view" toggle — when true, DM sees lighting as players do. */
+  const [dmPreviewPlayerView, setDmPreviewPlayerView] = useState(false);
   const [previewSelection, setPreviewSelection] = useState<PreviewSelection | null>(null);
 
   // Player Preview: the DM's canvas drawn through chosen eyes, a player's, one
@@ -363,18 +359,6 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
     }
     return cells;
   }, [currentMap, viewerRevealed, tokens, viewerOwn]);
-  // The preview can be switched on from here or from the Scene Lighting panel
-  // (the toggle lives in CampaignContext). Whichever turned it on, it starts
-  // on the whole party — every player-character token's vision, the CozyVTT
-  // preview — when there is one, else on upstream's default choice.
-  useEffect(() => {
-    if (!dmPreviewPlayerView || previewSelection !== null) return;
-    const memberships = campaign?.memberships ?? [];
-    const party: PreviewSelection = { kind: 'party' };
-    const hasParty = previewOptions(memberships, tokens).some((o) => o.value === encodePreviewSelection(party));
-    const initial = hasParty ? party : defaultPreviewSelection(memberships, tokens);
-    if (initial) setPreviewSelection(initial);
-  }, [dmPreviewPlayerView, previewSelection, campaign?.memberships, tokens]);
 
   // Light source state
   const [lightSources, setLightSources] = useState<LightSource[]>([]);
@@ -408,15 +392,6 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
   // Light coverage is built here first so it can be intersected with the
   // viewer's line of sight before joining the coverage mask.
   const lightOnlyOffscreenRef = useRef<HTMLCanvasElement | null>(null);
-  // Raster snapshot of the LOS union — the outdoor ambient overlay's
-  // visibility boundary (see drawDynamicLighting's outdoor branch).
-  const sightMaskOffscreenRef = useRef<HTMLCanvasElement | null>(null);
-  // Raster snapshot of the window/open-door ambient light falloff mask
-  // (see drawDynamicLighting's window-light branch).
-  const windowLightMaskOffscreenRef = useRef<HTMLCanvasElement | null>(null);
-  // Raster snapshot of the night light-spill kill mask (see
-  // drawDynamicLighting's night-light-spill-cap branch).
-  const nightSpillMaskOffscreenRef = useRef<HTMLCanvasElement | null>(null);
   // Explored memory pass: two screen-sized scratch canvases, allocated on first use.
   const memoryMaskOffscreenRef = useRef<HTMLCanvasElement | null>(null);
   const memoryOffscreenRef = useRef<HTMLCanvasElement | null>(null);
@@ -1185,10 +1160,7 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
     lightingOffscreenRef.current = null;
     lightCoverageOffscreenRef.current = null;
     lightOnlyOffscreenRef.current = null;
-    sightMaskOffscreenRef.current = null;
-    windowLightMaskOffscreenRef.current = null;
-    nightSpillMaskOffscreenRef.current = null;
-  }, [currentMap?.id]);
+  }, [currentMap?.id]);  
 
   // Fog state is requested whenever the map changes or fog is switched on for
   // it (DMs get the full grid, players their revealed cells), once the socket
@@ -1334,29 +1306,8 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
       });
     };
 
-    // Ambient light / environment quick-change broadcast from DM
-    const handleAmbientUpdated = (data: {
-      mapId: string;
-      environmentType: EnvironmentType;
-      ambientLightPreset: AmbientLightPreset;
-      ambientColor: string | null;
-      ambientOpacity: number;
-      darkvisionOpacity: number;
-    }) => {
-      if (!currentMap || data.mapId !== currentMap.id) return;
-      setCurrentMap({
-        ...currentMap,
-        environmentType: data.environmentType,
-        ambientLightPreset: data.ambientLightPreset,
-        ambientColor: data.ambientColor,
-        ambientOpacity: data.ambientOpacity,
-        darkvisionOpacity: data.darkvisionOpacity,
-      });
-    };
-
     socketInstance.on('token:appeared', handleTokenAppeared);
     socketInstance.on('token:disappeared', handleTokenDisappeared);
-    socketInstance.on('map:ambient:updated', handleAmbientUpdated);
     socketInstance.on('map:settings:updated', handleSettingsUpdated);
 
     // Light source events
@@ -1399,7 +1350,6 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
     return () => {
       socketInstance.off('token:appeared', handleTokenAppeared);
       socketInstance.off('token:disappeared', handleTokenDisappeared);
-      socketInstance.off('map:ambient:updated', handleAmbientUpdated);
       socketInstance.off('map:settings:updated', handleSettingsUpdated);
       socketInstance.off('wall:added', handleWallAdded);
       socketInstance.off('wall:removed', handleWallRemoved);
@@ -1660,48 +1610,16 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
    * lighting layer and the door filter all ask this, so they cannot disagree.
    */
   const ruleFor = useCallback((myTokens: readonly Token[], viewport: Viewport) => {
-    // Token-carried lights (lit torches, lanterns) are synthesized here rather
-    // than stored as LightSource objects: deriving x/y from the token's live
-    // position each frame means the light just follows the token, with no
-    // separate position to keep in sync as it moves. A hidden token's torch
-    // does not reveal anything to players. Kept out of `lightSources` itself
-    // so DmLightControls' select/edit tool (which PUTs a LightSource by id)
-    // never has to know about a torch that isn't a real LightSource. The
-    // server's filterTokensByLighting counts them the same way.
-    const tokenLights: LightSource[] = tokens
-      .filter((t) => t.visible && t.lightEmit?.enabled)
-      .map((t) => ({
-        id: `token:${t.id}`,
-        x: (t.position.x + t.size.width / 2) * viewport.gridSize,
-        y: gridYToCentrePx(t.position.y, t.size.height, viewport.mapHeight, viewport.gridSize),
-        brightRadius: t.lightEmit!.brightRadius,
-        dimRadius: t.lightEmit!.dimRadius,
-        color: t.lightEmit!.color,
-        enabled: true,
-      }));
-    const enabledLights = [...lightSources.filter((l) => l.enabled), ...tokenLights];
+    const enabledLights = lightSources.filter((l) => l.enabled);
     const globalIllumination = currentMap?.globalIllumination ?? true;
-    // Memoized: only sources whose position/radius changed — or all sources
-    // when a wall was edited — actually recompute. Window-light raycasts only
-    // run outdoors (see computeVisionState's jsdoc).
-    const vision = visionCacheRef.current.compute(myTokens, enabledLights, wallSegments, viewport, {
-      globalIllumination,
-      windowLightRadiusCells: (currentMap?.environmentType ?? 'indoor') === 'outdoor' ? DEFAULT_WINDOW_LIGHT_RADIUS_CELLS : 0,
-    });
-    // CozyVTT vision: sightRadius is unaided sight (default 3 squares, 0 =
-    // unlimited, and Global Illumination makes it unlimited), extended in the
-    // dark by darkvisionRadius. The shared rule calls that reach darkvisionPx.
-    const viewers: Viewer[] = myTokens.map((t, i) => {
-      const sight = globalIllumination ? 0 : (t.sightRadius ?? 3);
-      const reach = sight <= 0 ? Infinity : Math.max(sight, t.darkvisionRadius ?? 0);
-      return {
-        cx: vision.tokenSight[i].cx,
-        cy: vision.tokenSight[i].cy,
-        sight: vision.tokenSight[i].poly,
-        darkvisionPx: reach * viewport.gridSize,
-        selfPx: (Math.max(t.size.width, t.size.height) / 2) * viewport.gridSize,
-      };
-    });
+    const vision = visionCacheRef.current.compute(myTokens, enabledLights, wallSegments, viewport, { globalIllumination });
+    const viewers: Viewer[] = myTokens.map((t, i) => ({
+      cx: vision.tokenSight[i].cx,
+      cy: vision.tokenSight[i].cy,
+      sight: vision.tokenSight[i].poly,
+      darkvisionPx: (t.sightRadius ?? 0) * viewport.gridSize,
+      selfPx: (Math.max(t.size.width, t.size.height) / 2) * viewport.gridSize,
+    }));
     const lits: Lit[] = enabledLights.map((l, i) => ({
       cx: l.x,
       cy: l.y,
@@ -1719,7 +1637,7 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
       return isSeen({ x: x + (dx / d) * 2, y: y + (dy / d) * 2 }, [v], lits, globalIllumination, inside);
     });
     return { vision, enabledLights, globalIllumination, canSee };
-  }, [tokens, lightSources, wallSegments, currentMap?.globalIllumination, currentMap?.environmentType]);
+  }, [lightSources, wallSegments, currentMap?.globalIllumination]);
 
   /**
    * Draw the TERRAIN layer (bottom canvas): map image, grid, manual fog,
@@ -1905,35 +1823,19 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
     // Everything is seen until lighting says otherwise.
     let canSee: (x: number, y: number) => boolean = () => true;
     if (lightingEnabled && !renderIsDM) {
-      // The viewer's tokens: a player's own, or — while the DM previews — the
-      // previewed selection's (the whole party by default: every PC token; an
-      // NPC is not a party member, so its own torch does not light the room
-      // "for itself" in the preview).
       const myTokens = tokens.filter(viewerOwn);
       const rule = ruleFor(myTokens, viewport);
       canSee = rule.canSee;
-      const envType = currentMap.environmentType ?? 'indoor';
-      const preset = currentMap.ambientLightPreset ?? 'pitch_black';
       drawDynamicLighting(ctx, {
         myTokens,
         enabledLights: rule.enabledLights,
         tokenVision: rule.vision.tokenVision,
         tokenSight: rule.vision.tokenSight,
         lightVision: rule.vision.lightVision,
-        darkvision: rule.vision.darkvision,
-        darkvisionOpacity: currentMap.darkvisionOpacity ?? DEFAULT_DARKVISION_OPACITY,
-        windowLight: rule.vision.windowLight,
+        globalIllumination: rule.globalIllumination,
         lightingCanvas: lightingOffscreenRef,
         coverageCanvas: lightCoverageOffscreenRef,
         lightCanvas: lightOnlyOffscreenRef,
-        sightMaskCanvas: sightMaskOffscreenRef,
-        windowLightMaskCanvas: windowLightMaskOffscreenRef,
-        nightSpillMaskCanvas: nightSpillMaskOffscreenRef,
-        ambient: {
-          environmentType: envType,
-          color: currentMap.ambientColor ?? AMBIENT_PRESET_DEFAULTS[preset].color,
-          opacity: currentMap.ambientOpacity ?? AMBIENT_PRESET_DEFAULTS[preset].opacity,
-        },
         explored: explorationEnabled ? exploredRaster : null,
         terrainCanvas: terrainCanvasRef.current,
         memoryMaskCanvas: memoryMaskOffscreenRef,
@@ -2153,7 +2055,7 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
   // Overlay content — walls, lights, DM tools, measurement, pings, fog cursor.
   useEffect(() => {
     markDirty('overlay');
-  }, [markDirty, wallSegments, wallMode, wallInProgress, hoveredWallId, selectedWallIds, hoveredDoorId, splitHoverPoint, selectedEndpoint, wallType, snapToGrid, brushSize, lightSources, selectedLightId, lightMode, dmPreviewPlayerView, showRuler, rulerOrigin, rulerColor, effectiveRulerOrigin, showAoE, aoeConfig, aoeAnchor, fogMode, fogDragCurrent, fogState, viewerRevealed, previewing, ownTokenCells, exploredRaster, pings, tokens, currentMap?.globalIllumination, currentMap?.environmentType, currentMap?.ambientLightPreset, currentMap?.ambientColor, currentMap?.ambientOpacity, currentMap?.darkvisionOpacity]);
+  }, [markDirty, wallSegments, wallMode, wallInProgress, hoveredWallId, selectedWallIds, hoveredDoorId, splitHoverPoint, selectedEndpoint, wallType, snapToGrid, brushSize, lightSources, selectedLightId, lightMode, dmPreviewPlayerView, showRuler, rulerOrigin, rulerColor, effectiveRulerOrigin, showAoE, aoeConfig, aoeAnchor, fogMode, fogDragCurrent, fogState, viewerRevealed, previewing, ownTokenCells, exploredRaster, pings]);
 
   // ============================================
   // Token Hit Testing
@@ -3830,24 +3732,6 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
             placementDefaults={lightPlacementDefaults}
             onDefaultsChange={setLightPlacementDefaults}
           />
-          <DmAmbientControls
-            environmentType={currentMap.environmentType ?? 'indoor'}
-            ambientLightPreset={currentMap.ambientLightPreset ?? 'pitch_black'}
-            ambientColor={currentMap.ambientColor ?? '#000000'}
-            ambientOpacity={currentMap.ambientOpacity ?? 1}
-            darkvisionOpacity={currentMap.darkvisionOpacity ?? DEFAULT_DARKVISION_OPACITY}
-            lightingEnabled={currentMap.lightingEnabled ?? false}
-            previewPlayerView={dmPreviewPlayerView}
-            onTogglePreviewPlayerView={() => setDmPreviewPlayerView(!dmPreviewPlayerView)}
-            onChange={(changes) => {
-              if (!campaign) return;
-              const updatedMap = { ...currentMap, ...changes };
-              setCurrentMap(updatedMap); // optimistic — the DM's own view updates immediately
-              api.updateMap(campaign.id, currentMap.id, changes).catch(() => {
-                setCurrentMap(currentMap); // revert on failure
-              });
-            }}
-          />
         </DmToolPanelContainer>
       )}
 
@@ -3883,10 +3767,11 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
             </select>
           )}
           <button
-            // The starting selection (the whole party) is picked by the effect
-            // next to previewSelection, so the Scene Lighting panel's toggle
-            // behaves the same.
-            onClick={() => setDmPreviewPlayerView(!dmPreviewPlayerView)}
+            onClick={() => {
+              const next = !dmPreviewPlayerView;
+              if (next && previewSelection === null) setPreviewSelection(defaultPreviewSelection(campaign?.memberships ?? [], tokens));
+              setDmPreviewPlayerView(next);
+            }}
             className={`px-3 py-1.5 rounded text-xs font-medium transition-colors border ${
               dmPreviewPlayerView
                 ? 'bg-info/30 text-info-ink border-info/50'
@@ -4234,27 +4119,6 @@ export default function MapCanvas({ onEditToken }: MapCanvasProps) {
               )}
             </>
           )}
-
-          {/* Edit Token (vision/light) — PC tokens only, offered to the DM or
-              to the player who controls this token. NPC/Object edit lives in
-              the DM-only block below. */}
-          {(() => {
-            const cmToken = contextMenu.token;
-            const cmType = cmToken.type ?? (cmToken.characterId ? TokenType.PLAYER : TokenType.NPC);
-            if (cmType !== TokenType.PLAYER) return null;
-            if (!isDM && !isOwnToken(cmToken)) return null;
-            return (
-              <button
-                className="w-full px-4 py-2 text-left text-sm text-brand-ink font-medium hover:bg-moss-green/10 transition-colors"
-                onClick={() => {
-                  setContextMenu(null);
-                  onEditToken?.(cmToken);
-                }}
-              >
-                {t('token.edit')}
-              </button>
-            );
-          })()}
 
           {userRole === 'DM' && (() => {
             const cmToken = contextMenu.token;

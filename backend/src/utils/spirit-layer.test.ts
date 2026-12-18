@@ -15,8 +15,7 @@ function makeToken(
   x: number,
   y: number,
   controlledBy: string | null = null,
-  sightRadius = 0,
-  lightEmit: { enabled: boolean; brightRadius: number; dimRadius: number; color: string } | null = null
+  sightRadius = 0
 ) {
   return {
     id,
@@ -31,7 +30,6 @@ function makeToken(
     conditions: [],
     metadata: {},
     sightRadius,
-    lightEmit,
   };
 }
 
@@ -83,9 +81,8 @@ describe('filterTokensByLighting', () => {
     expect(result.some((t) => t.id === 'nearby')).toBe(true);
   });
 
-  // CozyVTT: a sight radius of 0 is unlimited, so this viewer has 1/4 square.
   it('with global illumination off, the same nearby token in the dark is not sent', () => {
-    const playerToken = makeToken('player', 4, 4, 'user1', 0.25);
+    const playerToken = makeToken('player', 4, 4, 'user1', 0);
     const nearbyToken = makeToken('nearby', 5, 4);
 
     const result = filterTokensByLighting([playerToken, nearbyToken], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true);
@@ -294,27 +291,11 @@ describe('filterTokensByLighting', () => {
       expect(out.map((t) => t.id)).toEqual(['viewer', 'near']);
     });
 
-    // CozyVTT: sightRadius 0 means unlimited unaided sight, bounded by walls only.
-    it('a radius of 0 means unlimited: everything in line of sight is sent', () => {
+    it('a radius of 0 means none: nothing unlit is sent', () => {
       const viewer = makeToken('viewer', 2, 2, 'user1', 0);
       const next = makeToken('next', 3, 2);
       const out = filterTokensByLighting([viewer, next], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true);
-      expect(out.map((t) => t.id)).toEqual(['viewer', 'next']);
-    });
-
-    it('darkvision extends a limited sight radius in the dark', () => {
-      const viewer = { ...makeToken('viewer', 0, 5, 'user1', 2), darkvisionRadius: 12 };
-      const near = makeToken('near', 10, 5);
-      const far = makeToken('far', 14, 5);
-      const out = filterTokensByLighting([viewer, near, far], 'user1', NO_WALLS, 20, 20, GRID_SIZE, true);
-      expect(out.map((t) => t.id)).toEqual(['viewer', 'near']);
-    });
-
-    it('a token carrying a lit torch is seen beyond the sight radius', () => {
-      const viewer = makeToken('viewer', 0, 5, 'user1', 2);
-      const torch = { ...makeToken('torch', 10, 5), lightEmit: { enabled: true, brightRadius: 2, dimRadius: 4, color: '#ffcc66' } };
-      const out = filterTokensByLighting([viewer, torch], 'user1', NO_WALLS, 20, 20, GRID_SIZE, true);
-      expect(out.map((t) => t.id)).toEqual(['viewer', 'torch']);
+      expect(out.map((t) => t.id)).toEqual(['viewer']);
     });
 
     it('a lit token is seen beyond the sight radius', () => {
@@ -342,117 +323,6 @@ describe('filterTokensByLighting', () => {
       const far = makeToken('far', 19, 5);
       const out = filterTokensByLighting([viewer, far], 'user1', NO_WALLS, W, H, GRID_SIZE, true, undefined, true);
       expect(out.map((t) => t.id)).toEqual(['viewer', 'far']);
-    });
-  });
-
-  /**
-   * A token's own active light (e.g. a lit torch) should light it up for
-   * anyone with line of sight, the same as a DM-placed LightSource — mirrors
-   * the client, which synthesizes a LightSource per lit token every frame
-   * (MapCanvas.tsx).
-   */
-  describe('token-emitted light', () => {
-    it('reveals a torch-bearing token beyond the player\'s sight radius', () => {
-      const player = makeToken('player', 1, 5, 'user1', 1);
-      const torchBearer = makeToken('torch', 8, 5, null, 0, {
-        enabled: true, brightRadius: 2, dimRadius: 4, color: '#fff',
-      });
-
-      const result = filterTokensByLighting(
-        [player, torchBearer], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'torch')).toBe(true);
-    });
-
-    it('does not reveal a distant, unlit token beyond the player\'s sight radius', () => {
-      const player = makeToken('player', 1, 5, 'user1', 1);
-      const dark = makeToken('dark', 8, 5);
-
-      const result = filterTokensByLighting(
-        [player, dark], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'dark')).toBe(false);
-    });
-
-    it('does not let a token\'s own light grant sight through a wall', () => {
-      const wall = makeWall('wall1', 500, 0, 500, 1000);
-      const player = makeToken('player', 2, 5, 'user1', 0);
-      const torchBearer = makeToken('torch', 7, 5, null, 0, {
-        enabled: true, brightRadius: 3, dimRadius: 6, color: '#fff',
-      });
-
-      const result = filterTokensByLighting(
-        [player, torchBearer], 'user1', [wall], MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'torch')).toBe(false);
-    });
-
-    it('does not let a hidden token\'s torch reveal a third token', () => {
-      const player = makeToken('player', 1, 5, 'user1', 1);
-      const hiddenTorch = {
-        ...makeToken('hiddenTorch', 5, 5, null, 0, { enabled: true, brightRadius: 3, dimRadius: 6, color: '#fff' }),
-        visible: false,
-      };
-      const other = makeToken('other', 8, 5);
-
-      const result = filterTokensByLighting(
-        [player, hiddenTorch, other], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'other')).toBe(false);
-    });
-  });
-
-  describe('darkvision extends the unaided-sight radius', () => {
-    it('sends an unlit token within darkvisionRadius but beyond the smaller sightRadius', () => {
-      // Player has near-zero unaided sight (0.5 squares) but darkvisionRadius 5.
-      const player = { ...makeToken('player', 1, 5, 'user1', 0.5), darkvisionRadius: 5 };
-      // Target is 3 squares away, in the open (in LOS, unlit).
-      const target = makeToken('target', 4, 5);
-
-      const result = filterTokensByLighting(
-        [player, target], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'target')).toBe(true);
-    });
-
-    it('still excludes an unlit token beyond darkvisionRadius', () => {
-      const player = { ...makeToken('player', 1, 5, 'user1', 0.5), darkvisionRadius: 5 };
-      // Target is 8 squares away — outside both sightRadius and darkvisionRadius.
-      const target = makeToken('target', 9, 5);
-
-      const result = filterTokensByLighting(
-        [player, target], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'target')).toBe(false);
-    });
-
-    it('does not let darkvision see past a wall', () => {
-      const wall = makeWall('wall1', 500, 0, 500, 1000);
-      const player = { ...makeToken('player', 2, 5, 'user1', 0.5), darkvisionRadius: 5 };
-      const target = makeToken('target', 7, 5);
-
-      const result = filterTokensByLighting(
-        [player, target], 'user1', [wall], MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'target')).toBe(false);
-    });
-
-    it('an unlimited sightRadius (0) is not narrowed by a smaller darkvisionRadius', () => {
-      const player = { ...makeToken('player', 1, 5, 'user1', 0), darkvisionRadius: 2 };
-      const target = makeToken('target', 8, 5);
-
-      const result = filterTokensByLighting(
-        [player, target], 'user1', NO_WALLS, MAP_WIDTH, MAP_HEIGHT, GRID_SIZE, true
-      );
-
-      expect(result.some((t) => t.id === 'target')).toBe(true);
     });
   });
 

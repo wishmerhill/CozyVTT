@@ -94,9 +94,6 @@ async function resendIfCurrent(campaignId: string, map: Parameters<typeof broadc
 const VALID_TOKEN_TYPES: readonly string[] = TOKEN_TYPES;
 const VALID_TOKEN_DISPOSITIONS: readonly string[] = TOKEN_DISPOSITIONS;
 const VALID_DISPLAY_MODES: readonly string[] = TOKEN_DISPLAY_MODES;
-const VALID_ENVIRONMENT_TYPES = ['indoor', 'outdoor'];
-const VALID_AMBIENT_PRESETS = ['day', 'dusk', 'night', 'pitch_black', 'custom'];
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Map CRUD Routes
@@ -127,7 +124,7 @@ async function resendInitiativeFor(campaignId: string, tokenId: string): Promise
 router.post('/', campaignDM, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { campaignId } = req.params;
-    const { name, imageUrl, width, height, gridSize, spiritLayerUrl, feetPerSquare, distancePerSquare, distanceUnit, diagonalRule, environmentType, ambientLightPreset, ambientColor, ambientOpacity, darkvisionOpacity } = req.body;
+    const { name, imageUrl, width, height, gridSize, spiritLayerUrl, feetPerSquare, distancePerSquare, distanceUnit, diagonalRule } = req.body;
 
     // Validation
     if (!name || typeof name !== 'string' || name.trim().length === 0) {
@@ -186,51 +183,6 @@ router.post('/', campaignDM, async (req: AuthenticatedRequest, res: Response) =>
     // diagonalRule: must be "flat" or "alternating", defaults to "flat"
     const mapDiagonalRule = diagonalRule === 'flat' || diagonalRule === 'alternating' ? diagonalRule : 'flat';
 
-    // environmentType: must be "indoor" or "outdoor", defaults to "indoor"
-    if (environmentType !== undefined && !VALID_ENVIRONMENT_TYPES.includes(environmentType)) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        message: `environmentType must be one of: ${VALID_ENVIRONMENT_TYPES.join(', ')}`,
-      });
-    }
-    const mapEnvironmentType = environmentType ?? 'indoor';
-
-    // ambientLightPreset: must be a known preset, defaults to "pitch_black"
-    if (ambientLightPreset !== undefined && !VALID_AMBIENT_PRESETS.includes(ambientLightPreset)) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        message: `ambientLightPreset must be one of: ${VALID_AMBIENT_PRESETS.join(', ')}`,
-      });
-    }
-    const mapAmbientLightPreset = ambientLightPreset ?? 'pitch_black';
-
-    // ambientColor: optional hex color string
-    if (ambientColor !== undefined && ambientColor !== null && (typeof ambientColor !== 'string' || !HEX_COLOR_RE.test(ambientColor))) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        message: 'ambientColor must be a hex color string (e.g. #0b1d3a)',
-      });
-    }
-    const mapAmbientColor = ambientColor ?? null;
-
-    // ambientOpacity: number between 0.0 and 1.0, defaults to 1.0
-    if (ambientOpacity !== undefined && (typeof ambientOpacity !== 'number' || !Number.isFinite(ambientOpacity) || ambientOpacity < 0 || ambientOpacity > 1)) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        message: 'ambientOpacity must be a number between 0.0 and 1.0',
-      });
-    }
-    const mapAmbientOpacity = ambientOpacity !== undefined ? ambientOpacity : 1.0;
-
-    // darkvisionOpacity: number between 0.0 and 1.0, defaults to 0.2
-    if (darkvisionOpacity !== undefined && (typeof darkvisionOpacity !== 'number' || !Number.isFinite(darkvisionOpacity) || darkvisionOpacity < 0 || darkvisionOpacity > 1)) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        message: 'darkvisionOpacity must be a number between 0.0 and 1.0',
-      });
-    }
-    const mapDarkvisionOpacity = darkvisionOpacity !== undefined ? darkvisionOpacity : 0.2;
-
     // Normalize asset URLs to full paths
     const normalizedImageUrl = normalizeAssetUrl(imageUrl, 'maps');
     const normalizedSpiritLayerUrl = spiritLayerUrl ? normalizeAssetUrl(spiritLayerUrl, 'maps') : null;
@@ -274,11 +226,6 @@ router.post('/', campaignDM, async (req: AuthenticatedRequest, res: Response) =>
         distancePerSquare: mapDistancePerSquare,
         distanceUnit: mapDistanceUnit,
         diagonalRule: mapDiagonalRule,
-        environmentType: mapEnvironmentType,
-        ambientLightPreset: mapAmbientLightPreset,
-        ambientColor: mapAmbientColor,
-        ambientOpacity: mapAmbientOpacity,
-        darkvisionOpacity: mapDarkvisionOpacity,
         spiritLayerUrl: normalizedSpiritLayerUrl,
         tokens: [], // Initialize empty tokens array
         annotations: [], // Initialize empty annotations array
@@ -330,11 +277,6 @@ router.get('/', campaignMember, async (req: AuthenticatedRequest, res: Response)
         distancePerSquare: true,
         distanceUnit: true,
         diagonalRule: true,
-        environmentType: true,
-        ambientLightPreset: true,
-        ambientColor: true,
-        ambientOpacity: true,
-        darkvisionOpacity: true,
         lightingEnabled: true,
         fogEnabled: true,
         globalIllumination: true,
@@ -714,7 +656,7 @@ router.get('/:id', campaignMember, async (req: AuthenticatedRequest, res: Respon
 router.put('/:id', campaignDM, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { campaignId, id } = req.params;
-    const { name, width, height, gridSize, imageUrl, spiritLayerUrl, feetPerSquare, distancePerSquare, distanceUnit, diagonalRule, lightingEnabled, fogEnabled, globalIllumination, explorationEnabled, environmentType, ambientLightPreset, ambientColor, ambientOpacity, darkvisionOpacity } = req.body;
+    const { name, width, height, gridSize, imageUrl, spiritLayerUrl, feetPerSquare, distancePerSquare, distanceUnit, diagonalRule, lightingEnabled, fogEnabled, globalIllumination, explorationEnabled } = req.body;
 
     // Fetch the map to verify it exists and belongs to campaign
     const existingMap = await prisma.map.findUnique({
@@ -868,57 +810,6 @@ router.put('/:id', campaignDM, async (req: AuthenticatedRequest, res: Response) 
       updateData.lightingEnabled = lightingEnabled;
     }
 
-    if (environmentType !== undefined) {
-      if (!VALID_ENVIRONMENT_TYPES.includes(environmentType)) {
-        return res.status(400).json({
-          error: 'Validation Error',
-          message: `environmentType must be one of: ${VALID_ENVIRONMENT_TYPES.join(', ')}`,
-        });
-      }
-      updateData.environmentType = environmentType;
-    }
-
-    if (ambientLightPreset !== undefined) {
-      if (!VALID_AMBIENT_PRESETS.includes(ambientLightPreset)) {
-        return res.status(400).json({
-          error: 'Validation Error',
-          message: `ambientLightPreset must be one of: ${VALID_AMBIENT_PRESETS.join(', ')}`,
-        });
-      }
-      updateData.ambientLightPreset = ambientLightPreset;
-    }
-
-    if (ambientColor !== undefined) {
-      // Allow null to clear the custom tint
-      if (ambientColor !== null && (typeof ambientColor !== 'string' || !HEX_COLOR_RE.test(ambientColor))) {
-        return res.status(400).json({
-          error: 'Validation Error',
-          message: 'ambientColor must be a hex color string (e.g. #0b1d3a) or null',
-        });
-      }
-      updateData.ambientColor = ambientColor;
-    }
-
-    if (ambientOpacity !== undefined) {
-      if (typeof ambientOpacity !== 'number' || !Number.isFinite(ambientOpacity) || ambientOpacity < 0 || ambientOpacity > 1) {
-        return res.status(400).json({
-          error: 'Validation Error',
-          message: 'ambientOpacity must be a number between 0.0 and 1.0',
-        });
-      }
-      updateData.ambientOpacity = ambientOpacity;
-    }
-
-    if (darkvisionOpacity !== undefined) {
-      if (typeof darkvisionOpacity !== 'number' || !Number.isFinite(darkvisionOpacity) || darkvisionOpacity < 0 || darkvisionOpacity > 1) {
-        return res.status(400).json({
-          error: 'Validation Error',
-          message: 'darkvisionOpacity must be a number between 0.0 and 1.0',
-        });
-      }
-      updateData.darkvisionOpacity = darkvisionOpacity;
-    }
-
     if (fogEnabled !== undefined) {
       if (typeof fogEnabled !== 'boolean') {
         return res.status(400).json({ error: 'Validation Error', message: 'fogEnabled must be a boolean' });
@@ -956,27 +847,6 @@ router.put('/:id', campaignDM, async (req: AuthenticatedRequest, res: Response) 
           fogEnabled: updatedMap.fogEnabled,
           globalIllumination: updatedMap.globalIllumination,
           explorationEnabled: updatedMap.explorationEnabled,
-        });
-      } catch { /* non-fatal */ }
-    }
-
-    // Broadcast ambient/environment change — lets the DM flip day/dusk/night
-    // mid-session without every player needing to reload the map.
-    if (
-      updateData.environmentType !== undefined ||
-      updateData.ambientLightPreset !== undefined ||
-      updateData.ambientColor !== undefined ||
-      updateData.ambientOpacity !== undefined ||
-      updateData.darkvisionOpacity !== undefined
-    ) {
-      try {
-        await tellMapReaders(campaignId, id, 'map:ambient:updated', {
-          mapId: id,
-          environmentType: updatedMap.environmentType,
-          ambientLightPreset: updatedMap.ambientLightPreset,
-          ambientColor: updatedMap.ambientColor,
-          ambientOpacity: updatedMap.ambientOpacity,
-          darkvisionOpacity: updatedMap.darkvisionOpacity,
         });
       } catch { /* non-fatal */ }
     }
@@ -1313,13 +1183,13 @@ router.post('/:id/tokens', campaignDM, async (req: AuthenticatedRequest, res: Re
       showHpBar: shapes.value.showHpBar ?? false,
       notes: shapes.value.notes ?? '',
       initiative: shapes.value.initiative ?? null,
+      // Darkvision in squares; 0 = none. Decides what the server sends this
+      // token's owner, so it is set here and by the DM, never by a player.
+      sightRadius: shapes.value.sightRadius ?? 0,
       displayMode: displayMode,
       statBlock: shapes.value.statBlock ?? null,
       creatureTemplateId: shapes.value.creatureTemplateId ?? null,
       obscured: shapes.value.obscured ?? false,
-      sightRadius: shapes.value.sightRadius ?? undefined,
-      darkvisionRadius: shapes.value.darkvisionRadius ?? undefined,
-      lightEmit: shapes.value.lightEmit ?? null,
     };
 
     // Appended under the map's lock, to the list as it is then: another
@@ -1474,22 +1344,18 @@ router.put('/:id/tokens/:tokenId', campaignMember, async (req: AuthenticatedRequ
       return res.status(400).json({ error: 'Validation Error', message: 'Invalid display mode' });
     }
 
-    // Players may only update position, rotation, conditions, and their PC's
-    // vision/light (sightRadius, darkvisionRadius, lightEmit) on tokens they
-    // control. All other stat fields (hp, notes, showHpBar, type, disposition,
-    // initiative, ...) require DM role.
+    // Players may only update position, rotation, and conditions on tokens they control
+    // All stat fields (hp, notes, showHpBar, type, disposition, initiative) require DM role
     if (!isDM) {
       // `metadata` is here because nothing reads it structurally and nothing
       // player-facing writes it: leaving it open gave every campaign member a
       // write-only channel into the map's JSON that served no purpose. The
       // create route, which is the only place the app sends metadata at all, is
       // DM-only already.
-      // sightRadius/darkvisionRadius/lightEmit are deliberately absent (CozyVTT):
-      // a player controlling a token (already gated by `controlsToken` above)
-      // may tune their own PC's vision and carried light source. `size` is
-      // here because a token always sees half its own footprint, so a player
-      // who could enlarge their token would enlarge what the server sends them.
-      const restrictedFields = ['hp', 'notes', 'showHpBar', 'type', 'disposition', 'initiative', 'visible', 'name', 'imageUrl', 'layer', 'controlledBy', 'displayMode', 'statBlock', 'creatureTemplateId', 'metadata', 'size', 'obscured'];
+      // `size` and `sightRadius` are here because both decide what the server
+      // sends this player: a token always sees half its own footprint, so a
+      // player who could enlarge their token would enlarge their sight.
+      const restrictedFields = ['hp', 'notes', 'showHpBar', 'type', 'disposition', 'initiative', 'visible', 'name', 'imageUrl', 'layer', 'controlledBy', 'displayMode', 'statBlock', 'creatureTemplateId', 'metadata', 'sightRadius', 'size', 'obscured'];
       for (const field of restrictedFields) {
         if (updates[field] !== undefined) {
           return res.status(403).json({ error: 'Forbidden', message: `Only DM can update token field: ${field}` });
@@ -1565,6 +1431,7 @@ router.put('/:id/tokens/:tokenId', campaignMember, async (req: AuthenticatedRequ
       ...(shapes.value.showHpBar !== undefined && { showHpBar: shapes.value.showHpBar }),
       ...(updates.notes !== undefined && { notes: shapes.value.notes ?? '' }),
       ...(updates.initiative !== undefined && { initiative: shapes.value.initiative ?? null }),
+      ...(updates.sightRadius !== undefined && { sightRadius: shapes.value.sightRadius ?? 0 }),
       ...(updates.displayMode !== undefined && { displayMode: updates.displayMode }),
       // The parsed value, not the raw one: Zod drops keys the schema does not
       // declare, and storing what arrived instead of what was checked is how
@@ -1573,9 +1440,6 @@ router.put('/:id/tokens/:tokenId', campaignMember, async (req: AuthenticatedRequ
       ...(updates.statBlock !== undefined && { statBlock: shapes.value.statBlock ?? null }),
       ...(updates.creatureTemplateId !== undefined && { creatureTemplateId: shapes.value.creatureTemplateId ?? null }),
       ...(shapes.value.obscured !== undefined && { obscured: shapes.value.obscured }),
-      ...(updates.sightRadius !== undefined && { sightRadius: shapes.value.sightRadius ?? undefined }),
-      ...(updates.darkvisionRadius !== undefined && { darkvisionRadius: shapes.value.darkvisionRadius ?? undefined }),
-      ...(updates.lightEmit !== undefined && { lightEmit: shapes.value.lightEmit ?? null }),
     };
 
     // Merged into the token as it is under the map's lock, so a move that

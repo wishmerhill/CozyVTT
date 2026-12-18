@@ -8,7 +8,7 @@
  * cells) without being brittle about styling.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { drawGrid } from '../layers/drawGrid';
 import { drawFog } from '../layers/drawFog';
 import { drawTokens, placeholderColor, type TokenDrawState } from '../layers/drawTokens';
@@ -16,13 +16,12 @@ import { drawWalls } from '../layers/drawWalls';
 import { drawFogSelection, type FogSelectionState } from '../layers/drawOverlays';
 import { drawPings, PING_DURATION_MS, type ActivePing, type PingDrawState } from '../layers/drawPings';
 import { drawSpiritLayer } from '../layers/drawBackground';
-import { drawDynamicLighting, drawLightIcons, type AmbientDrawConfig } from '../layers/drawLights';
+import { drawDynamicLighting, drawLightIcons } from '../layers/drawLights';
 import { computeVisionState } from '../vision';
 import type { Viewport } from '../layers/types';
 import type { Token } from '@/types';
 import { TokenDisposition, TokenLayer, TokenType } from '@/types';
 import type { FogState, LightSource, WallSegment } from '@/types/walls';
-import { OUTDOOR_HAZE_MIN_OPACITY, DEFAULT_DARKVISION_OPACITY, DARKVISION_OVERLAY_MAX_OPACITY } from '@/types/ambientLighting';
 
 // ── Recording mock 2D context ────────────────────────────────────────────────
 
@@ -697,53 +696,8 @@ describe('computeVisionState', () => {
     expect(vision.tokenVision).toHaveLength(2);
     expect(vision.tokenSight[0].cx).toBe(vision.tokenVision[0].cx);
     expect(vision.tokenSight[1].cx).toBe(vision.tokenVision[1].cx);
-    expect(vision.tokenVision[0].poly.points.length).toBeGreaterThan(2); // a 2-square sight radius
-    // CozyVTT: a sight radius of 0 is unlimited, so its vision is its whole line of sight
-    expect(vision.tokenVision[1]).toBe(vision.tokenSight[1]);
-  });
-
-  describe('windowLight', () => {
-    const windowSeg: WallSegment = { id: 'win1', x1: 100, y1: 0, x2: 100, y2: 50, type: 'window' };
-    const wallSeg: WallSegment = { id: 'w1', x1: 50, y1: 0, x2: 50, y2: 150, type: 'wall' };
-
-    it('is empty by default — the radius parameter defaults to 0', () => {
-      const vision = computeVisionState([], [], [windowSeg], viewport3x3);
-      expect(vision.windowLight).toEqual([]);
-    });
-
-    it('raycasts one polygon per window, centered on its midpoint, when a radius is given', () => {
-      const vision = computeVisionState([], [], [windowSeg, wallSeg], viewport3x3, { windowLightRadiusCells: 3 });
-      expect(vision.windowLight).toHaveLength(1);
-      expect(vision.windowLight[0].cx).toBe(100);
-      expect(vision.windowLight[0].cy).toBe(25);
-      // Stopped by the normal wall a bit further in — not an unbounded polygon.
-      expect(vision.windowLight[0].poly.points.length).toBeGreaterThan(2);
-    });
-
-    it('ignores solid walls and closed doors as light sources', () => {
-      const closedDoor: WallSegment = { id: 'd1', x1: 0, y1: 0, x2: 0, y2: 50, type: 'door-closed' };
-      const vision = computeVisionState([], [], [wallSeg, closedDoor], viewport3x3, { windowLightRadiusCells: 3 });
-      expect(vision.windowLight).toEqual([]);
-    });
-
-    it('orients the beam normal toward the enclosed room, not the open side', () => {
-      // Window at x=100 (vertical, y 0..50). A room wall sits close by at
-      // x=120 (the +x side) — nothing bounds the -x side within probe range,
-      // so that reads as the open exterior. The beam must point +x, into
-      // the room, not -x into the open field.
-      const roomWall: WallSegment = { id: 'room', x1: 120, y1: -50, x2: 120, y2: 100, type: 'wall' };
-      const vision = computeVisionState([], [], [windowSeg, roomWall], viewport3x3, { windowLightRadiusCells: 3 });
-      expect(vision.windowLight).toHaveLength(1);
-      expect(vision.windowLight[0].nx).toBeCloseTo(1);
-      expect(vision.windowLight[0].ny).toBeCloseTo(0);
-    });
-
-    it('flips the beam normal when the room is on the other side', () => {
-      const roomWall: WallSegment = { id: 'room', x1: 80, y1: -50, x2: 80, y2: 100, type: 'wall' };
-      const vision = computeVisionState([], [], [windowSeg, roomWall], viewport3x3, { windowLightRadiusCells: 3 });
-      expect(vision.windowLight[0].nx).toBeCloseTo(-1);
-      expect(vision.windowLight[0].ny).toBeCloseTo(0);
-    });
+    expect(vision.tokenVision[0].poly.points.length).toBeGreaterThan(2); // has darkvision
+    expect(vision.tokenVision[1].poly.points).toHaveLength(0);           // has none
   });
 });
 
@@ -761,7 +715,7 @@ describe('computeVisionState', () => {
  * which a refactor could otherwise drop in silence.
  */
 describe('drawDynamicLighting', () => {
-  interface OpCall { method: string; op: string; fillStyle?: string; src?: unknown }
+  interface OpCall { method: string; op: string; fillStyle: string; src?: unknown }
 
   /**
    * A context that records the composite operation and fill style in force at
@@ -775,7 +729,6 @@ describe('drawDynamicLighting', () => {
       globalCompositeOperation: 'source-over',
       fillStyle: '', filter: 'none', globalAlpha: 1, imageSmoothingEnabled: true,
       createRadialGradient: (...args: number[]) => { gradients.push(args); return gradient; },
-      createLinearGradient: () => gradient,
     } as unknown as CanvasRenderingContext2D & { globalCompositeOperation: string; fillStyle: string };
     for (const m of ['save', 'restore', 'beginPath', 'closePath', 'moveTo', 'lineTo',
       'arc', 'fill', 'clip', 'fillRect', 'clearRect', 'drawImage', 'setTransform', 'translate', 'scale']) {
@@ -794,7 +747,7 @@ describe('drawDynamicLighting', () => {
   const W = 150, H = 150;
   const light = { id: 'l1', x: 75, y: 75, brightRadius: 1, dimRadius: 2, color: '#ffaa00', enabled: true };
 
-  function run(opts: { withLight: boolean; globalIllumination?: boolean; sightRadius?: number; darkvisionRadius?: number; noTokens?: boolean; withMemory?: boolean }) {
+  function run(opts: { withLight: boolean; globalIllumination?: boolean; sightRadius?: number; noTokens?: boolean; withMemory?: boolean }) {
     const main = makeOpRecorder();
     const lighting = makeOpRecorder();
     const coverage = makeOpRecorder();
@@ -804,7 +757,7 @@ describe('drawDynamicLighting', () => {
     const explored = opts.withMemory ? ({ width: 3, height: 3 } as unknown as HTMLCanvasElement) : null;
     const terrainCanvas = { width: W, height: H } as unknown as HTMLCanvasElement;
 
-    const token = makeToken('a', { sightRadius: opts.sightRadius ?? 0, darkvisionRadius: opts.darkvisionRadius } as Partial<Token>);
+    const token = makeToken('a', { sightRadius: opts.sightRadius ?? 0 } as Partial<Token>);
     const myTokens = opts.noTokens ? [] : [token];
     const gi = opts.globalIllumination ?? false;
     const vision = computeVisionState(myTokens, opts.withLight ? [light] : [], [], viewport, { globalIllumination: gi });
@@ -817,7 +770,7 @@ describe('drawDynamicLighting', () => {
       tokenVision: vision.tokenVision,
       tokenSight: vision.tokenSight,
       lightVision: vision.lightVision,
-      darkvision: vision.darkvision,
+      globalIllumination: gi,
       lightingCanvas: holderFor(lighting.ctx, W, H),
       coverageCanvas: coverageHolder,
       lightCanvas: lightHolder,
@@ -872,24 +825,6 @@ describe('drawDynamicLighting', () => {
     expect(main.ops.filter((c) => c.method === 'drawImage')).toHaveLength(2); // memory, then the darkness
   });
 
-  // CozyVTT: ground a viewer makes out by darkvision is in sight, not memory,
-  // so the darkvision polygons are cut out of both memory masks too.
-  it('does not grey darkvision ground as remembered', () => {
-    // The darkvision wash allocates its own mask canvas; give it a recorder.
-    const realCreateElement = document.createElement.bind(document);
-    const spy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
-      if (tag !== 'canvas') return realCreateElement(tag);
-      return { getContext: () => makeOpRecorder().ctx } as unknown as HTMLCanvasElement;
-    }) as typeof document.createElement);
-    try {
-      const { memoryMask, lightOnly } = run({ withLight: false, withMemory: true, sightRadius: 1, darkvisionRadius: 2 });
-      expect(memoryMask.ops.some((c) => c.method === 'fill' && c.op === 'destination-out')).toBe(true);
-      expect(lightOnly.ops.some((c) => c.method === 'fill' && c.op === 'destination-out')).toBe(true);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   it('runs no memory pass when nothing is remembered', () => {
     const { memoryMask, memory, lighting } = run({ withLight: false });
     expect(memoryMask.ops).toHaveLength(0);
@@ -897,11 +832,6 @@ describe('drawDynamicLighting', () => {
     expect(lighting.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out')).toHaveLength(1);
   });
 
-  // Upstream 1.5.0 also pinned its own coverage model here (no-darkvision
-  // tokens see only their own square, darkvision as dim coverage, fully opaque
-  // darkness, darkness with no viewer). CozyVTT keeps its own model — a sight
-  // radius (default 3, 0 = unlimited), a separate darkvision wash and the
-  // ambient presets — which the tests further down pin instead.
   const fillsAt = (r: { ops: OpCall[] }, alpha: string) =>
     r.ops.filter((c) => c.method === 'fill' && c.op === 'lighter' && c.fillStyle === `rgba(255, 255, 255, ${alpha})`);
 
@@ -909,6 +839,33 @@ describe('drawDynamicLighting', () => {
     const { coverage } = run({ withLight: false, globalIllumination: true });
     expect(fillsAt(coverage, '1').length).toBeGreaterThan(0);
     expect(fillsAt(coverage, '0.5')).toHaveLength(0);
+  });
+
+  it('with no darkvision, fills only the viewer\'s own square, and as dim', () => {
+    const { coverage } = run({ withLight: false });
+    expect(fillsAt(coverage, '1')).toHaveLength(0);
+    const dim = fillsAt(coverage, '0.5');
+    expect(dim).toHaveLength(1); // the own-square disc
+    expect(coverage.ops.some((c) => c.method === 'arc' && c.op === 'lighter')).toBe(true);
+  });
+
+  it('darkvision fills its reach as dim', () => {
+    const { coverage } = run({ withLight: false, sightRadius: 2 });
+    expect(fillsAt(coverage, '0.5').length).toBeGreaterThanOrEqual(2); // reach polygon + own square
+    expect(fillsAt(coverage, '1')).toHaveLength(0);
+  });
+
+  it('paints the darkness fully opaque', () => {
+    const { lighting } = run({ withLight: true });
+    expect(lighting.ops.some((c) => c.method === 'fillRect' && c.fillStyle === 'rgba(15, 12, 25, 1)')).toBe(true);
+    expect(lighting.ops.some((c) => c.fillStyle === 'rgba(15, 12, 25, 0.95)')).toBe(false);
+  });
+
+  it('with no viewer token, paints everything dark even when lights are on', () => {
+    const { main, coverage } = run({ withLight: true, noTokens: true });
+    expect(main.ops.filter((c) => c.method === 'fillRect' && c.fillStyle === 'rgba(15, 12, 25, 1)')).toHaveLength(1);
+    expect(main.ops.some((c) => c.method === 'drawImage')).toBe(false);
+    expect(coverage.ops).toHaveLength(0);
   });
 
   it('intersects the light layer with the viewer line of sight', () => {
@@ -925,373 +882,6 @@ describe('drawDynamicLighting', () => {
   it('leaves the light layer alone when there are no lights', () => {
     const { lightOnly } = run({ withLight: false });
     expect(lightOnly.ops.some((c) => c.method === 'arc')).toBe(false);
-  });
-
-  /**
-   * Ambient overlay: outdoors, visibility isn't capped at a fixed sight
-   * radius the way a dungeon corridor is — the sky is the light source, so
-   * the fog clears for the whole LOS union (walls/map edge), tinted by the
-   * ambient preset (day's opacity 0 leaves it fully clear). This does mean a
-   * wall-enclosed outdoor pocket (a walled courtyard) also pops fully into
-   * view the moment a token can see into it, same as the open field around
-   * it — accepted tradeoff, confirmed with the user 2026-09-08, since the
-   * wall data model has no way to mark such a pocket as a roofed interior
-   * that should stay dark like a dungeon room instead.
-   */
-  describe('ambient overlay', () => {
-    function runAmbient(ambient?: AmbientDrawConfig) {
-      const main = makeOpRecorder();
-      const lighting = makeOpRecorder();
-      const coverage = makeOpRecorder();
-      const lightOnly = makeOpRecorder();
-      const sightMask = makeOpRecorder();
-
-      const token = makeToken('a', { sightRadius: 1 } as Partial<Token>);
-      const vision = computeVisionState([token], [], [], viewport);
-
-      drawDynamicLighting(main.ctx, {
-        myTokens: [token],
-        enabledLights: [],
-        tokenVision: vision.tokenVision,
-        tokenSight: vision.tokenSight,
-        lightVision: vision.lightVision,
-        darkvision: vision.darkvision,
-        lightingCanvas: holderFor(lighting.ctx, W, H),
-        coverageCanvas: holderFor(coverage.ctx, W, H),
-        lightCanvas: holderFor(lightOnly.ctx, W, H),
-        sightMaskCanvas: holderFor(sightMask.ctx, W, H),
-        ambient,
-      }, viewport);
-
-      return { lighting, lightOnly, sightMask };
-    }
-
-    const destinationOutDrawImages = (rec: { ops: OpCall[] }) =>
-      rec.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out').length;
-
-    it('indoors never paints a tint, and only ever clears the fog once (the coverage subtraction)', () => {
-      const { lighting, lightOnly } = runAmbient(undefined); // no ambient config → indoor default
-      expect(lightOnly.ops.some((c) => c.method === 'fillRect')).toBe(false);
-      expect(destinationOutDrawImages(lighting)).toBe(1);
-    });
-
-    it('indoors ignores an outdoor-shaped ambient config too — environmentType alone decides', () => {
-      // Sanity: the branch keys off environmentType, not "ambient present at all".
-      const { lightOnly, lighting } = runAmbient({ environmentType: 'indoor', color: '#0b1d3a', opacity: 0.65 });
-      expect(lightOnly.ops.some((c) => c.method === 'fillRect')).toBe(false);
-      expect(destinationOutDrawImages(lighting)).toBe(1);
-    });
-
-    it('outdoors clears the whole LOS union, then punches the crisp zone — two clears, not one', () => {
-      const { lighting } = runAmbient({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 });
-      expect(destinationOutDrawImages(lighting)).toBe(2);
-    });
-
-    it('outdoors paints the ambient tint onto the light-layer scratch, masked by the LOS union', () => {
-      const { lightOnly } = runAmbient({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 });
-      const fillIdx = lightOnly.ops.findIndex((c) => c.method === 'fillRect');
-      expect(fillIdx).toBeGreaterThanOrEqual(0);
-      // The tint fill must be clipped to the LOS union via destination-in before
-      // it reaches the fog canvas — an unclipped tint would leak past LOS.
-      const maskIdx = lightOnly.ops.findIndex(
-        (c, i) => i > fillIdx && c.method === 'drawImage' && c.op === 'destination-in'
-      );
-      expect(maskIdx).toBeGreaterThan(fillIdx);
-    });
-
-    it('the "day" preset (opacity 0) still runs the outdoor LOS-clear path, and still paints a tint', () => {
-      // Day has no special case in the implementation — the tint step always
-      // runs. This pins that no day-only shortcut skips it (which would
-      // silently break dusk/night if someone "simplified" it away).
-      const { lightOnly, lighting } = runAmbient({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 });
-      expect(lightOnly.ops.some((c) => c.method === 'fillRect')).toBe(true);
-      expect(destinationOutDrawImages(lighting)).toBe(2);
-    });
-
-    it('floors the day preset\'s zero opacity to a minimum haze, so a room does not read as fully revealed on LOS alone', () => {
-      const { lightOnly } = runAmbient({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 });
-      const fill = lightOnly.ops.find((c) => c.method === 'fillRect');
-      expect(fill?.fillStyle).toContain(String(OUTDOOR_HAZE_MIN_OPACITY));
-    });
-
-    it('leaves a preset whose own opacity already exceeds the haze floor untouched', () => {
-      const { lightOnly } = runAmbient({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 });
-      const fill = lightOnly.ops.find((c) => c.method === 'fillRect');
-      expect(fill?.fillStyle).toContain('0.65');
-    });
-  });
-
-  /**
-   * Window/open-door ambient beams: outdoor daylight/moonlight spilling into a
-   * room through a window. The beam's own shape/falloff is computed
-   * independent of any token's position — a closed room with a window shows
-   * a fading light strip even with nobody standing in it — but the fog
-   * reveal it produces is still gated by the viewer's line of sight (see the
-   * `destination-in` against `sightMask` below), so a lit room the viewer
-   * cannot see into must stay hidden.
-   */
-  describe('window-light beams', () => {
-    const windowSeg: WallSegment = { id: 'win1', x1: 100, y1: 0, x2: 100, y2: 50, type: 'window' };
-    // Token far from the window, with a wall between them, so its own
-    // tokenSight cannot be what reveals the window's room.
-    const separatingWall: WallSegment = { id: 'sep', x1: 60, y1: 0, x2: 60, y2: 150, type: 'wall' };
-
-    function runWindow(ambient: AmbientDrawConfig | undefined, withWindow: boolean) {
-      const main = makeOpRecorder();
-      const lighting = makeOpRecorder();
-      const coverage = makeOpRecorder();
-      const lightOnly = makeOpRecorder();
-      const sightMask = makeOpRecorder();
-      const windowMask = makeOpRecorder();
-      const nightSpillMask = makeOpRecorder();
-
-      const walls = withWindow ? [windowSeg, separatingWall] : [separatingWall];
-      const token = makeToken('a', { position: { x: 0, y: 0 }, sightRadius: 1 } as Partial<Token>);
-      const vision = computeVisionState([token], [], walls, viewport, { windowLightRadiusCells: withWindow ? 3 : 0 });
-
-      drawDynamicLighting(main.ctx, {
-        myTokens: [token],
-        enabledLights: [],
-        tokenVision: vision.tokenVision,
-        tokenSight: vision.tokenSight,
-        lightVision: vision.lightVision,
-        darkvision: vision.darkvision,
-        windowLight: vision.windowLight,
-        lightingCanvas: holderFor(lighting.ctx, W, H),
-        coverageCanvas: holderFor(coverage.ctx, W, H),
-        nightSpillMaskCanvas: holderFor(nightSpillMask.ctx, W, H),
-        lightCanvas: holderFor(lightOnly.ctx, W, H),
-        sightMaskCanvas: holderFor(sightMask.ctx, W, H),
-        windowLightMaskCanvas: holderFor(windowMask.ctx, W, H),
-        ambient,
-      }, viewport);
-
-      return { lighting, lightOnly, windowMask };
-    }
-
-    const destinationOutDrawImages = (rec: { ops: OpCall[] }) =>
-      rec.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out').length;
-
-    it('does nothing indoors even when a window is present', () => {
-      const { windowMask } = runWindow({ environmentType: 'indoor', color: '#0b1d3a', opacity: 0.65 }, true);
-      expect(windowMask.ops.some((c) => c.method === 'drawImage')).toBe(false);
-    });
-
-    it('does nothing outdoors when there is no window/open-door segment', () => {
-      const { windowMask } = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, false);
-      expect(windowMask.ops.some((c) => c.method === 'drawImage')).toBe(false);
-    });
-
-    it('outdoors with a window, reveals the fog an extra time beyond the token/light punch', () => {
-      const withWindow = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, true);
-      const withoutWindow = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, false);
-      expect(destinationOutDrawImages(withWindow.lighting)).toBeGreaterThan(destinationOutDrawImages(withoutWindow.lighting));
-    });
-
-    it('snapshots the beam falloff mask before tinting it with the ambient color', () => {
-      const { windowMask } = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, true);
-      expect(windowMask.ops.some((c) => c.method === 'drawImage')).toBe(true);
-    });
-
-    it("day's opacity-0 tint still reveals the beam (no color paint needed to see it)", () => {
-      const withWindow = runWindow({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 }, true);
-      const withoutWindow = runWindow({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 }, false);
-      expect(destinationOutDrawImages(withWindow.lighting)).toBeGreaterThan(destinationOutDrawImages(withoutWindow.lighting));
-    });
-
-    it('gates the beam falloff mask against the viewer line-of-sight union before it reaches the fog', () => {
-      // This is the fog-of-war fix: a window must not reveal its room to a
-      // player whose token has no line of sight into it.
-      const { windowMask } = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, true);
-      expect(windowMask.ops.some((c) => c.method === 'drawImage' && c.op === 'destination-in')).toBe(true);
-    });
-
-    it('draws the beam as a normal-aligned rectangle, not a point-source circle', () => {
-      const { lightOnly } = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, true);
-      // No enabled lights in this scenario, so any arc on the light-only
-      // canvas would have to come from the old radial-gradient beam.
-      expect(lightOnly.ops.some((c) => c.method === 'arc')).toBe(false);
-      expect(lightOnly.ops.some((c) => c.method === 'lineTo')).toBe(true);
-    });
-
-    /**
-     * Night light spill cap: an indoor light source shining through the
-     * same gap the window-light-beam-in pass uses would otherwise reach as
-     * far outdoors as its own radius allows. At night that reach is capped;
-     * during the day it isn't (the exterior's already lit, nothing to cap).
-     */
-    describe('night light spill cap', () => {
-      const destinationOutDrawImages = (rec: { ops: OpCall[] }) =>
-        rec.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out').length;
-
-      it('subtracts an extra kill mask from the light layer at night when a gap is present', () => {
-        const night = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, true);
-        const nightNoGap = runWindow({ environmentType: 'outdoor', color: '#0b1d3a', opacity: 0.65 }, false);
-        expect(destinationOutDrawImages(night.lightOnly)).toBeGreaterThan(destinationOutDrawImages(nightNoGap.lightOnly));
-      });
-
-      it('does not cap during the day (opacity 0)', () => {
-        const day = runWindow({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 }, true);
-        const dayNoGap = runWindow({ environmentType: 'outdoor', color: '#ffffff', opacity: 0 }, false);
-        expect(destinationOutDrawImages(day.lightOnly)).toBe(destinationOutDrawImages(dayNoGap.lightOnly));
-      });
-    });
-  });
-
-  /**
-   * Darkvision-only overlay: ground revealed by a token's darkvisionRadius
-   * but not by any real light is fully cleared (crisp, full detail — no
-   * radial glow, darkvision is a sense not a light source) and then
-   * covered by a flat gray wash, with `darkvisionOpacity` as the single
-   * dial for how strong that wash reads. The mask this pass uses is
-   * allocated internally via `document.createElement('canvas')` rather
-   * than an injected holder, so it's intercepted here the same way the
-   * other layers inject theirs.
-   */
-  describe('darkvision-only overlay', () => {
-    interface AlphaCall extends OpCall { alpha: number }
-
-    /** Same as makeOpRecorder, plus the globalAlpha in force at each call. */
-    function makeAlphaRecorder(): { ctx: CanvasRenderingContext2D; ops: AlphaCall[] } {
-      const ops: AlphaCall[] = [];
-      const gradient = { addColorStop: () => {} };
-      const ctx = {
-        globalCompositeOperation: 'source-over',
-        fillStyle: '', filter: 'none', globalAlpha: 1,
-        createRadialGradient: () => gradient,
-        createLinearGradient: () => gradient,
-      } as unknown as CanvasRenderingContext2D & { globalCompositeOperation: string; globalAlpha: number };
-      for (const m of ['save', 'restore', 'beginPath', 'closePath', 'moveTo', 'lineTo',
-        'arc', 'fill', 'clip', 'fillRect', 'clearRect', 'drawImage']) {
-        (ctx as unknown as Record<string, unknown>)[m] = () =>
-          ops.push({
-            method: m,
-            op: ctx.globalCompositeOperation,
-            fillStyle: m === 'fillRect' ? String(ctx.fillStyle) : undefined,
-            alpha: ctx.globalAlpha,
-          });
-      }
-      return { ctx, ops };
-    }
-
-    function runDarkvision(darkvisionOpacity: number | undefined) {
-      const main = makeOpRecorder();
-      const lighting = makeAlphaRecorder();
-      const coverage = makeOpRecorder();
-      const lightOnly = makeOpRecorder();
-      const masks: ReturnType<typeof makeAlphaRecorder>[] = [];
-
-      const realCreateElement = document.createElement.bind(document);
-      const spy = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
-        if (tag !== 'canvas') return realCreateElement(tag);
-        const rec = makeAlphaRecorder();
-        masks.push(rec);
-        return { getContext: () => rec.ctx } as unknown as HTMLCanvasElement;
-      }) as typeof document.createElement);
-
-      try {
-        const token = makeToken('a', { sightRadius: 0, darkvisionRadius: 3 } as Partial<Token>);
-        const vision = computeVisionState([token], [], [], viewport);
-
-        drawDynamicLighting(main.ctx, {
-          myTokens: [token],
-          enabledLights: [],
-          tokenVision: vision.tokenVision,
-          tokenSight: vision.tokenSight,
-          lightVision: vision.lightVision,
-          darkvision: vision.darkvision,
-          darkvisionOpacity,
-          lightingCanvas: holderFor(lighting.ctx, W, H),
-          coverageCanvas: holderFor(coverage.ctx, W, H),
-          lightCanvas: holderFor(lightOnly.ctx, W, H),
-        }, viewport);
-      } finally {
-        spy.mockRestore();
-      }
-
-      // The only canvas this scenario allocates ad hoc is the darkvision mask
-      // (indoor, no window-light, sightMaskCanvas untouched) — one recorder.
-      return { lighting, mask: masks[0] };
-    }
-
-    it('fully clears the fog within the darkvision mask, regardless of darkvisionOpacity', () => {
-      const low = runDarkvision(0.1);
-      const high = runDarkvision(0.9);
-      const destinationOutDraws = (rec: { ops: AlphaCall[] }) =>
-        rec.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out');
-
-      // Two destination-out draws on the fog: the always-present crisp-zone
-      // punch (coverage) plus the darkvision mask itself — both at full
-      // alpha now that darkvision reveals the ground crisply and leaves all
-      // the dimming to the gray wash below, independent of the opacity dial.
-      for (const rec of [low.lighting, high.lighting]) {
-        const draws = destinationOutDraws(rec);
-        expect(draws).toHaveLength(2);
-        expect(draws.every((c) => c.alpha === 1)).toBe(true);
-      }
-    });
-
-    it('recolors the mask with a gray wash rescaled onto 0..DARKVISION_OVERLAY_MAX_OPACITY', () => {
-      const { mask } = runDarkvision(0.5);
-      const fill = mask.ops.find((c) => c.method === 'fillRect');
-      expect(fill?.fillStyle).toBe(`rgba(140, 140, 150, ${0.5 * DARKVISION_OVERLAY_MAX_OPACITY})`);
-    });
-
-    it('never exceeds DARKVISION_OVERLAY_MAX_OPACITY even at a maxed-out slider', () => {
-      const { mask } = runDarkvision(1);
-      const fill = mask.ops.find((c) => c.method === 'fillRect');
-      expect(fill?.fillStyle).toBe(`rgba(140, 140, 150, ${DARKVISION_OVERLAY_MAX_OPACITY})`);
-    });
-
-    it('recolors the mask with source-in, after erasing light-covered ground with destination-out', () => {
-      const { mask } = runDarkvision(0.5);
-      const eraseIndex = mask.ops.findIndex((c) => c.method === 'drawImage' && c.op === 'destination-out');
-      const recolorIndex = mask.ops.findIndex((c) => c.method === 'fillRect' && c.op === 'source-in');
-      // source-in keeps the new gray fill only where the mask already has
-      // alpha (the darkvision-but-unlit polygon) — anything else would leak
-      // the tint outside the mask's own shape.
-      expect(eraseIndex).toBeGreaterThanOrEqual(0);
-      expect(recolorIndex).toBeGreaterThan(eraseIndex);
-    });
-
-    it('falls back to DEFAULT_DARKVISION_OPACITY (rescaled) when the caller omits it', () => {
-      const { mask } = runDarkvision(undefined);
-      const fill = mask.ops.find((c) => c.method === 'fillRect');
-      expect(fill?.fillStyle).toBe(`rgba(140, 140, 150, ${DEFAULT_DARKVISION_OPACITY * DARKVISION_OVERLAY_MAX_OPACITY})`);
-    });
-
-    it('does not add a darkvision punch to the fog when no token has darkvisionRadius set', () => {
-      const main = makeOpRecorder();
-      const lighting = makeAlphaRecorder();
-      const coverage = makeOpRecorder();
-      const lightOnly = makeOpRecorder();
-      const spy = vi.spyOn(document, 'createElement');
-
-      try {
-        const token = makeToken('a', { sightRadius: 0 } as Partial<Token>);
-        const vision = computeVisionState([token], [], [], viewport);
-
-        drawDynamicLighting(main.ctx, {
-          myTokens: [token],
-          enabledLights: [],
-          tokenVision: vision.tokenVision,
-          tokenSight: vision.tokenSight,
-          lightVision: vision.lightVision,
-          darkvision: vision.darkvision,
-          darkvisionOpacity: 0.9,
-          lightingCanvas: holderFor(lighting.ctx, W, H),
-          coverageCanvas: holderFor(coverage.ctx, W, H),
-          lightCanvas: holderFor(lightOnly.ctx, W, H),
-        }, viewport);
-      } finally {
-        spy.mockRestore();
-      }
-
-      // Only the always-present crisp-zone punch (coverage) remains — no
-      // second destination-out draw for a darkvision mask that was never built.
-      const destinationOutDraws = lighting.ops.filter((c) => c.method === 'drawImage' && c.op === 'destination-out');
-      expect(destinationOutDraws).toHaveLength(1);
-    });
   });
 });
 

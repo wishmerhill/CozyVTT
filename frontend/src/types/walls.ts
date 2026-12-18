@@ -53,17 +53,6 @@ export function blocksVision(type: WallType): boolean {
   return type === 'wall' || type === 'door-closed' || type === 'door-locked' || type === 'door-secret-closed';
 }
 
-/**
- * Wall types that act as a directional ambient-light gap — an outdoor
- * environment's daylight/moonlight beams through these into an indoor
- * room. Deliberately excludes secret doors even when open: a shaft of
- * light pouring out of an apparently blank wall would announce the secret
- * door's existence to players, defeating the point of it being secret.
- */
-export function isAmbientLightGap(type: WallType): boolean {
-  return type === 'window' || type === 'door-open';
-}
-
 export interface WallSegment {
   id: string;   // UUID, assigned on creation
   x1: number;   // map-space pixels, origin top-left
@@ -105,15 +94,3 @@ export interface LightSource {
   enabled: boolean;     // toggle without deleting (extinguished torch)
 }
 
-/**
- * A light source carried by a token (a lit torch, a lantern) rather than
- * placed on the map. Has no x/y of its own — the renderer derives its
- * position from the token's live position every frame, so the light moves
- * with the token instead of needing to be synced like a standalone LightSource.
- */
-export interface TokenLightEmit {
-  enabled: boolean;      // toggle without losing the configured radii/color
-  brightRadius: number;  // grid squares
-  dimRadius: number;     // grid squares, >= brightRadius
-  color: string;         // hex color e.g. '#ffcc66'
-}

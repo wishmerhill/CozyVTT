@@ -55,20 +55,10 @@ export const TokenConditionsSchema = z
   .max(50)
   .transform((conditions) => conditions.filter((c) => c.length > 0));
 
-/** A light source carried by the token (a lit torch, a lantern). Position is
- *  not stored here — the renderer derives it from the token's live position. */
-export const TokenLightEmitSchema = z.object({
-  enabled: z.boolean(),
-  brightRadius: z.number().min(0).max(50),
-  dimRadius: z.number().min(0).max(50),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex string like #ffcc66'),
-});
-
 /**
- * Sight and darkvision radii, in grid squares. sightRadius is the token's
- * unaided sight (0 = unlimited); darkvisionRadius extends it in the dark.
- * Neither limits how far a lit thing can be noticed. The cap matches the
- * token templates, which share this schema.
+ * Darkvision, in grid squares: how far a token makes things out with no light.
+ * 0 means none. It never limits how far a lit thing can be noticed. The cap
+ * matches the token templates, which share this schema.
  */
 export const TokenSightRadiusSchema = z.number().min(0).max(200);
 
@@ -121,8 +111,6 @@ export type TokenShapes = {
   metadata?: Record<string, unknown>;
   statBlock?: unknown;
   sightRadius?: number | null;
-  darkvisionRadius?: number | null;
-  lightEmit?: z.infer<typeof TokenLightEmitSchema> | null;
   obscured?: boolean;
   position?: z.infer<typeof TokenPositionSchema>;
   rotation?: number;
@@ -184,14 +172,6 @@ export function validateTokenShapes(
   const sightRadius = check('sightRadius', TokenSightRadiusSchema, true);
   if ('failed' in sightRadius) return { ok: false, message: sightRadius.failed };
   value.sightRadius = sightRadius.parsed;
-
-  const darkvisionRadius = check('darkvisionRadius', TokenSightRadiusSchema, true);
-  if ('failed' in darkvisionRadius) return { ok: false, message: darkvisionRadius.failed };
-  value.darkvisionRadius = darkvisionRadius.parsed;
-
-  const lightEmit = check('lightEmit', TokenLightEmitSchema, true);
-  if ('failed' in lightEmit) return { ok: false, message: lightEmit.failed };
-  value.lightEmit = lightEmit.parsed;
 
   const obscured = check('obscured', z.boolean());
   if ('failed' in obscured) return { ok: false, message: obscured.failed };

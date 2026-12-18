@@ -46,7 +46,6 @@ export interface MaskableToken {
   notes?: unknown;
   statBlock?: unknown;
   sightRadius?: unknown;
-  darkvisionRadius?: unknown;
 }
 
 /** Every field a masked token has, so a test can pin the exact set. */
@@ -118,7 +117,6 @@ export function tokenSentTo<T extends MaskableToken>(token: T, own: boolean): T 
   if (!(own || token.showHpBar === true)) delete sent.hp;
   if (!own) {
     delete sent.sightRadius;
-    delete sent.darkvisionRadius;
     // The link resolves to a library entry, whose stat block and true name
     // the DM may have renamed the token to hide.
     delete sent.creatureTemplateId;

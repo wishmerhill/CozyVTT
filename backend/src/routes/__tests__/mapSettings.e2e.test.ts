@@ -188,7 +188,7 @@ describe('a change that alters what players can see', () => {
       data: {
         lightingEnabled: true,
         tokens: toJson([
-          { ...base, id: HERO, name: 'Hero', type: 'player', position: { x: 1, y: 1 }, controlledBy: playerId, sightRadius: 1 }, // CozyVTT: 0 would be unlimited sight
+          { ...base, id: HERO, name: 'Hero', type: 'player', position: { x: 1, y: 1 }, controlledBy: playerId, sightRadius: 0 },
           { ...base, id: GOBLIN, name: 'Goblin', type: 'npc', position: { x: 8, y: 8 }, controlledBy: null },
         ]),
       },

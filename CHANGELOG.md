@@ -9,16 +9,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 Changes in this fork on top of upstream 1.5.0: Italian localization, metric
-maps, and a reworked scene lighting and vision system.
+maps and secret doors. Lighting and vision are upstream's.
 
 ### Upgrading from 1.5.0
 
 Nothing to do by hand. **Self-hosters: this adds columns, no tables**, all filled
-in with defaults on the first startup after you pull, so existing maps look and
-measure exactly as before: `distancePerSquare`/`distanceUnit` on maps and
-`distanceUnit` on system settings (metric maps), `environmentType`,
-`ambientLightPreset`, `ambientColor` and `ambientOpacity` on maps (scene
-lighting), and `darkvisionOpacity` on maps (defaults to 0.2).
+in with defaults on the first startup after you pull, so existing maps measure
+exactly as before: `distancePerSquare`/`distanceUnit` on maps and
+`distanceUnit` on system settings (metric maps).
+
+The map columns `environmentType`, `ambientLightPreset`, `ambientColor`,
+`ambientOpacity` and `darkvisionOpacity`, added by this fork's former scene
+lighting system, stay in the database but are no longer read or written. A
+token's `sightRadius` now means darkvision, as upstream defines it: a value
+saved by the former system as unaided sight (3 by default, 0 for unlimited) is
+read as darkvision, so check the vision of player tokens on lit maps.
 
 ### Added
 
@@ -26,17 +31,7 @@ lighting), and `darkvisionOpacity` on maps (defaults to 0.2).
 
 - **CozyVTT speaks Italian.** The whole interface — auth pages, dashboard, campaign session, map tools, character sheets and D&D 5e game terms, admin panel, setup wizard, error and validation messages — is translated, with English kept as a full second language. Pick one from the language selector on the login page, the first step of the Setup Wizard, or the admin panel's own **Language** tab; the choice is remembered per browser and otherwise follows the browser's language, falling back to Italian. Strings added by upstream 1.4.0, such as the Documents section and the UVTT import confirmation, are translated too.
 
-- **Scene lighting: indoor and outdoor maps, and an ambient light level.** Each map now has an environment (indoor or outdoor) and an ambient light preset, from pitch black to daylight, with an optional tint colour and opacity. The DM sets them from a dedicated **Scene Lighting** panel in the session toolbar, kept apart from the cosmetic atmosphere effects because this one changes what players actually see. Outdoors, token sight follows line of sight across the open map rather than stopping at a fixed radius, and the unseen ground is left under a light haze rather than fully cleared. At night, light from indoor sources that spills out through a door or window gap is capped to a short distance instead of lighting up the street.
-
-- **D&D 5e vision and darkvision.** Tokens see a short base distance on their own, and darkvision reveals further in greyscale, as the rules describe. How dark the darkvision-only area looks is a per-map dial (**darkvision opacity**) the DM sets once for every token; tokens standing inside a viewer's darkvision range stay visible. Light sources are now gated by walls alone, not by the viewer's own sight radius, so a lit torch across the room is seen through an open doorway and a token carrying a light reveals creatures it illuminates beyond normal sight. The DM's **preview as players** view uses the player characters' vision only.
-
-- **Players tune their own character's sight and light.** The vision and light editor moved from NPC tokens, which never needed it, to player-character tokens: the player controlling a PC, or the DM, can set its sight radius, darkvision and carried light from the map context menu or the token roster.
-
 - **Secret doors.** Two new wall types, secret door (closed) and secret door (open), which the DM sees marked as secret and players see as ordinary wall until they are opened. This is a display rule only: wall data is still sent to every client unfiltered.
-
-### Changed
-
-- **Token vision keeps this fork's meaning on top of upstream 1.5.0.** Upstream 1.5.0 reads a token's `sightRadius` as darkvision; here it stays the token's unaided sight (0 = unlimited), with `darkvisionRadius` and a carried light (`lightEmit`) beside it. The server's per-player token filter uses upstream's shared visibility rule, fed with this fork's reach (sight, extended by darkvision) and with token-carried lights counted as light sources. Players may still tune their own PC's sight, darkvision and carried light; upstream's new restrictions on `size` and `obscured` apply.
 
 ## [1.5.0] — 2026-10-03
 

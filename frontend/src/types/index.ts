@@ -1,5 +1,4 @@
 import type { CharacterHpInfo } from '@/utils/characterHp';
-import type { TokenLightEmit } from '@/types/walls';
 // ============================================
 // CozyVTT Frontend Type Definitions
 // Mirrors backend API models (Prisma schema)
@@ -704,12 +703,6 @@ export interface Map {
   distancePerSquare: number;
   distanceUnit: 'ft' | 'm';
   diagonalRule: 'flat' | 'alternating';
-  environmentType: import('./ambientLighting').EnvironmentType;
-  ambientLightPreset: import('./ambientLighting').AmbientLightPreset;
-  ambientColor: string | null;
-  ambientOpacity: number;
-  /** 0.0-1.0, opacity of the darkvision-only overlay (see DEFAULT_DARKVISION_OPACITY) */
-  darkvisionOpacity: number;
   tokens: Token[];
   annotations: Annotation[];
   wallSegments?: import('./walls').WallSegment[];
@@ -746,14 +739,12 @@ export interface Token {
   showHpBar:   boolean;
   notes:       string;
   initiative:  number | null;
-  /** Sight radius in grid squares (3 = default D&D 5e, 0 = unlimited). Used by dynamic lighting. */
-  sightRadius?: number | null;
-  /** Darkvision radius in grid squares (e.g. 12 = 60ft for D&D 5e). Areas revealed only by
-   *  darkvision (outside any enabled LightSource range) are rendered in grayscale. */
-  darkvisionRadius?: number | null;
-  /** A light source (lit torch, lantern) carried by this token. Its position
-   *  follows the token — see TokenLightEmit. */
-  lightEmit?: TokenLightEmit | null;
+  /**
+   * Darkvision, in grid squares: how far the token makes things out with no
+   * light (0 = none; 12 = 60 ft at 5 ft a square). It never limits how far a lit thing can be
+   * noticed. Decides what the server sends, so only the DM may change it.
+   */
+  sightRadius?: number;
   /** Display mode: pog (circular + border), top-down (circular, no border), full-art (rectangular, alpha). Default: pog */
   displayMode?: TokenDisplayMode;
   /** NPC stat block — populated when placing from creature library or entered manually. */
@@ -1047,11 +1038,6 @@ export interface CreateMapRequest {
   distanceUnit?: 'ft' | 'm';
   diagonalRule?: 'flat' | 'alternating';
   spiritLayerUrl?: string;
-  environmentType?: import('./ambientLighting').EnvironmentType;
-  ambientLightPreset?: import('./ambientLighting').AmbientLightPreset;
-  ambientColor?: string | null;
-  ambientOpacity?: number;
-  darkvisionOpacity?: number;
 }
 
 export interface UpdateMapRequest {
@@ -1066,11 +1052,6 @@ export interface UpdateMapRequest {
   imageUrl?: string;
   spiritLayerUrl?: string | null;
   lightingEnabled?: boolean;
-  environmentType?: import('./ambientLighting').EnvironmentType;
-  ambientLightPreset?: import('./ambientLighting').AmbientLightPreset;
-  ambientColor?: string | null;
-  ambientOpacity?: number;
-  darkvisionOpacity?: number;
   fogEnabled?: boolean;
   globalIllumination?: boolean;
   explorationEnabled?: boolean;
@@ -1096,12 +1077,8 @@ export interface CreateTokenRequest {
   showHpBar?: boolean;
   notes?: string;
   initiative?: number | null;
-  /** Unaided sight in grid squares (0 = unlimited; unset = 3). */
+  /** Darkvision in grid squares; 0 = none. DM only on update. */
   sightRadius?: number | null;
-  /** Darkvision in grid squares; 0 = none. */
-  darkvisionRadius?: number | null;
-  /** A light source carried by the token. */
-  lightEmit?: TokenLightEmit | null;
   /** Display mode: pog, top-down or full-art. Default: pog */
   displayMode?: TokenDisplayMode;
   /** NPC stat block, when placing from the creature library or moving a token that has one. */
@@ -1130,9 +1107,8 @@ export interface UpdateTokenRequest {
   showHpBar?: boolean;
   notes?: string;
   initiative?: number | null;
+  /** Darkvision in grid squares; 0 = none. DM only on update. */
   sightRadius?: number | null;
-  darkvisionRadius?: number | null;
-  lightEmit?: TokenLightEmit | null;
   displayMode?: TokenDisplayMode;
   statBlock?: NpcStatBlock | null;
   creatureTemplateId?: string | null;

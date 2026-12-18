@@ -233,7 +233,7 @@
       "ambientOpacityLabel": "Oscurità",
       "environmentAmbientHint": "Imposta l'atmosfera predefinita di questa mappa. Il DM può cambiarla rapidamente durante la sessione dalla toolbar della mappa.",
       "fogHint": "Copri la mappa e rivelala a mano dal pannello Nebbia. Se disattivata, i giocatori vedono tutta la mappa (l'illuminazione dinamica si applica comunque)",
-      "globalIlluminationHint": "Tutto ciò che è in linea di vista è illuminato, quindi ogni token vede fin dove arriva la sua linea di vista. Deseleziona perché contino raggio visivo, luci e scurovisione",
+      "globalIlluminationHint": "Tutto ciò che è in linea di vista è illuminato. Deseleziona perché luci e scurovisione contino",
       "rememberExplored": "Ricorda le aree esplorate",
       "rememberExploredHint": "I luoghi già visti da un giocatore restano sulla sua mappa, in grigio, finché non li rivede"
     }
@@ -333,7 +333,7 @@
       "darkvisionLabel": "Scurovisione",
       "squares": "(quadretti)",
       "darkvisionAria": "Scurovisione in quadretti della griglia",
-      "darkvisionHint": "Fin dove questo token distingue le cose al buio, oltre la propria vista. 0 = nessuna, 12 = {{distance}} su questa mappa. Le cose illuminate si vedono a qualsiasi distanza.",
+      "darkvisionHint": "Fin dove questo token distingue le cose senza luce. 0 = nessuna, 12 = {{distance}} su questa mappa. Le cose illuminate si vedono a qualsiasi distanza.",
       "sightHeading": "Vista"
     },
     "unknownCreature": "Creatura sconosciuta",

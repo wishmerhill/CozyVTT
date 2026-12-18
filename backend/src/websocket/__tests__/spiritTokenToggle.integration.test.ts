@@ -56,8 +56,7 @@ async function resetMap(lightingEnabled: boolean) {
       lightingEnabled,
       globalIllumination: false,
       lights: [],
-      // CozyVTT: five squares off, beyond the default three-square sight.
-      tokens: [token(OWN, 5, playerId, true), token(TARGET, 10, null, false, 'dm eyes only')],
+      tokens: [token(OWN, 5, playerId, true), token(TARGET, 6, null, false, 'dm eyes only')],
     },
   });
 }
@@ -109,7 +108,7 @@ describe('spirit_layer.token.toggle', () => {
     const resync = waitForEvent<MapChanged>(player, 'map.changed');
     dm.emit('spirit_layer.token.toggle', { mapId, tokenId: TARGET, visible: true });
     await quiet;
-    // In the dark beyond its sight radius, with no light and no darkvision: not sent.
+    // In the dark one square away with no light and no darkvision: not sent.
     expect((await resync).mapData.tokens.map((t) => t.id)).toEqual([OWN]);
 
     dm.disconnect();

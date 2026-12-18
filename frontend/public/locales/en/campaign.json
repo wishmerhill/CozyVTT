@@ -233,7 +233,7 @@
       "ambientOpacityLabel": "Darkness",
       "environmentAmbientHint": "Sets the default mood for this map. The DM can switch it quickly during a session from the map toolbar.",
       "fogHint": "Cover the map and reveal it by hand from the Fog panel. Off, players see the whole map (dynamic lighting still applies)",
-      "globalIlluminationHint": "Everything in line of sight is lit, so every token sees as far as its line of sight. Untick to make sight radius, lights and darkvision matter",
+      "globalIlluminationHint": "Everything in line of sight is lit. Untick to make lights and darkvision matter",
       "rememberExplored": "Remember Explored Areas",
       "rememberExploredHint": "Places a player has seen stay on their map, greyed, until they see them again"
     }
@@ -333,7 +333,7 @@
       "darkvisionLabel": "Darkvision",
       "squares": "(squares)",
       "darkvisionAria": "Darkvision in grid squares",
-      "darkvisionHint": "How far this token makes things out in the dark, beyond its own sight. 0 = none, 12 = {{distance}} on this map. Lit things are seen at any distance.",
+      "darkvisionHint": "How far this token makes things out with no light. 0 = none, 12 = {{distance}} on this map. Lit things are seen at any distance.",
       "sightHeading": "Sight"
     },
     "unknownCreature": "Unknown creature",

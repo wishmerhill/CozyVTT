@@ -5,13 +5,8 @@
  * blocking wall segments. Based on the classical "2D Visibility / Ray Endpoint"
  * approach by Amit Patel (redblobgames.com).
  *
- * Distinguishes MOVEMENT collision from VISION/LIGHT occlusion — the two are
- * not the same set of wall types. A window blocks a body but not a ray; an
- * open door blocks neither. This module only ever computes the latter (what
- * a viewer or light source can see through) — see `blocksVision` in
- * ../types/walls for the authoritative type→behavior mapping, and
- * `blocksMovement` there for the (currently unused — no movement-collision
- * system exists in this engine) movement counterpart.
+ * Which wall types block vision and light is decided by `blocksVision` in
+ * ../types/walls: solid walls and every closed door, secret ones included.
  */
 
 import type { WallSegment } from '../types/walls';
@@ -50,12 +45,7 @@ function raySegmentIntersect(
   const t = ((ax - ox) * (by - ay) - (ay - oy) * (bx - ax)) / denom;
   const u = ((ax - ox) * dy - (ay - oy) * dx) / denom;
 
-  // A tiny positive epsilon (not just t < 0) guards against a source placed
-  // exactly on — or a hair's breadth from — a wall segment: floating-point
-  // rounding can put that segment's intersection at t≈0, which would
-  // otherwise truncate every ray leaving the source and collapse its whole
-  // visibility polygon onto its own position (a light that emits nothing).
-  if (t < 1e-4 || u < 0 || u > 1) return null;
+  if (t < 0 || u < 0 || u > 1) return null;
   return { t, u };
 }
 
@@ -171,29 +161,6 @@ export function computeVisibility(
   }
 
   return { points: deduped };
-}
-
-/**
- * Distance from (ox, oy) to the nearest vision-blocking wall along `angle`,
- * capped at `maxDist`. Used to probe which side of a window/gap segment is
- * the (bounded, nearby) room interior versus the (open, distant-or-unbounded)
- * exterior — see `pickInwardNormal` in `vision.ts`.
- */
-export function probeWallDistance(
-  ox: number, oy: number,
-  angle: number,
-  walls: readonly WallSegment[],
-  maxDist: number
-): number {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  let minT = maxDist;
-  for (const w of walls) {
-    if (!blocksVision(w.type)) continue;
-    const hit = raySegmentIntersect(ox, oy, dx, dy, w.x1, w.y1, w.x2, w.y2);
-    if (hit && hit.t < minT) minT = hit.t;
-  }
-  return minT;
 }
 
 /**
